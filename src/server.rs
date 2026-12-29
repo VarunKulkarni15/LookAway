@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 
 const DASHBOARD_HTML: &str = include_str!("dashboard.html");
+const APP_ICO: &[u8] = include_bytes!("../assets/app.ico");
 
 #[derive(Clone, Debug, Default, Serialize)]
 pub struct StatusSnapshot {
@@ -139,6 +140,9 @@ fn handle_client(mut stream: TcpStream, shared: Arc<Mutex<SharedState>>) -> std:
         "/" | "/index.html" => {
             write_resp(&mut stream, "200 OK", "text/html; charset=utf-8", DASHBOARD_HTML.as_bytes())
         }
+        "/favicon.ico" => {
+            write_resp_cached(&mut stream, "200 OK", "image/x-icon", APP_ICO)
+        }
         "/api/status" => {
             let json = shared
                 .lock()
@@ -226,13 +230,30 @@ fn handle_client(mut stream: TcpStream, shared: Arc<Mutex<SharedState>>) -> std:
         "/api/icon" => {
             let exe_path = query_param(query, "path").unwrap_or_default();
             if let Some(png_bytes) = get_exe_icon_png(&exe_path) {
-                write_resp(&mut stream, "200 OK", "image/png", &png_bytes)
+                write_resp_cached(&mut stream, "200 OK", "image/png", &png_bytes)
             } else {
                 write_resp(&mut stream, "404 Not Found", "text/plain", b"no icon")
             }
         }
         _ => write_resp(&mut stream, "404 Not Found", "text/plain", b"not found"),
     }
+}
+
+fn write_resp_cached(
+    stream: &mut TcpStream,
+    status: &str,
+    content_type: &str,
+    body: &[u8],
+) -> std::io::Result<()> {
+    let header = format!(
+        "HTTP/1.1 {}\r\nContent-Type: {}\r\nContent-Length: {}\r\nCache-Control: public, max-age=86400, immutable\r\nConnection: close\r\n\r\n",
+        status,
+        content_type,
+        body.len()
+    );
+    stream.write_all(header.as_bytes())?;
+    stream.write_all(body)?;
+    stream.flush()
 }
 
 fn write_resp(
