@@ -51,12 +51,12 @@
     from { opacity: 0; transform: scale(0.992); }
     to { opacity: 1; transform: scale(1); }
   }
-  @keyframes calmBreathe {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.48; }
-  }
   @keyframes modalPop {
     from { opacity: 0; transform: translateY(10px) scale(0.975); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes popIn {
+    from { opacity: 0; transform: translateY(6px) scale(0.98); }
     to { opacity: 1; transform: translateY(0) scale(1); }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -81,12 +81,12 @@
     from { opacity: 0; transform: scale(0.992); }
     to { opacity: 1; transform: scale(1); }
   }
-  @keyframes calmBreathe {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.48; }
-  }
   @keyframes modalPop {
     from { opacity: 0; transform: translateY(10px) scale(0.975); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes popIn {
+    from { opacity: 0; transform: translateY(6px) scale(0.98); }
     to { opacity: 1; transform: translateY(0) scale(1); }
   }
   @media (prefers-reduced-motion: reduce) {
@@ -220,55 +220,91 @@
   .topbar .sub { font-size: 12px; color: var(--muted-2); margin-top: 2px; }
   .top-controls { display: flex; align-items: center; gap: 8px; }
 
+  /* Custom Cloud Porcelain Calendar Popover */
+  .date-wrap { position: relative; }
   .date-nav {
-    display: flex; align-items: center; gap: 4px;
-    padding: 4px; border-radius: 14px;
+    display: flex; align-items: center; gap: 3px;
+    padding: 4px; border-radius: 12px;
     background: #FFFFFF;
-    box-shadow: 0 3px 10px -4px rgba(20,30,55,0.08), 0 0 0 1px rgba(17,24,39,0.05);
+    box-shadow: 0 3px 10px -4px rgba(20,30,55,0.08), 0 0 0 1px rgba(17,24,39,0.06);
   }
   .d-btn {
     border: none; background: transparent;
     width: 26px; height: 26px; border-radius: 8px;
     cursor: pointer; color: var(--ink-2);
     display: flex; align-items: center; justify-content: center;
+    transition: background .15s var(--snappy);
   }
   .d-btn:hover { background: #F2F5FA; }
-  .d-btn:disabled { opacity: 0.32; cursor: not-allowed; }
-  .d-input {
+  .d-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+  .d-trigger {
     border: none; background: transparent; font-family: inherit;
     font-size: 12px; font-weight: 600; color: var(--ink);
-    padding: 0 6px; cursor: pointer; outline: none;
+    padding: 0 9px; height: 26px; border-radius: 8px;
+    cursor: pointer; display: flex; align-items: center; gap: 6px;
+    transition: background .15s var(--snappy);
+    white-space: nowrap;
   }
+  .d-trigger:hover { background: #F2F5FA; }
+  .cal-pop {
+    position: absolute; top: calc(100% + 8px); right: 0; z-index: 40;
+    width: 264px; padding: 6px; border-radius: 18px;
+    background: linear-gradient(180deg, #FFFFFF, #F1F4F9);
+    box-shadow: 0 22px 44px -14px rgba(24,42,82,0.22), 0 0 0 1px rgba(17,24,39,0.06);
+    display: none;
+  }
+  .cal-pop.open { display: block; animation: popIn .22s var(--smooth) both; }
+  .cal-in {
+    border-radius: 13px; background: #FFFFFF; padding: 12px;
+    box-shadow: inset 0 0 0 1px rgba(232,237,246,0.9);
+  }
+  .cal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .cal-month { font-size: 12.5px; font-weight: 700; letter-spacing: -0.015em; color: var(--ink); }
+  .cal-wk {
+    display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px;
+    margin-bottom: 4px; text-align: center;
+    font-size: 10px; font-weight: 600; color: var(--muted-2);
+  }
+  .cal-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 3px; }
+  .cal-day {
+    border: none; background: transparent; font-family: inherit;
+    height: 30px; border-radius: 8px; font-size: 11.5px; font-weight: 500;
+    color: var(--ink-2); cursor: pointer;
+    transition: background .14s var(--snappy), color .14s var(--snappy);
+  }
+  .cal-day:hover:not(:disabled) { background: #F0F4FA; }
+  .cal-day.today { box-shadow: inset 0 0 0 1px #B9D0F8; color: var(--blue-fg); font-weight: 600; }
+  .cal-day.selected {
+    background: linear-gradient(180deg, #2B313F 0%, #141821 100%);
+    color: #FFFFFF; font-weight: 600; box-shadow: none;
+  }
+  .cal-day:disabled { color: #CDD4E0; cursor: default; }
+  .cal-foot {
+    margin-top: 9px; padding-top: 8px; border-top: 1px solid rgba(17,24,39,0.06);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .cal-link {
+    border: none; background: transparent; font-family: inherit;
+    font-size: 11px; font-weight: 600; color: var(--blue-fg); cursor: pointer;
+    padding: 3px 6px; border-radius: 6px;
+  }
+  .cal-link:hover { background: #EEF3FC; }
 
-  .chip {
-    display: inline-flex; align-items: center; gap: 6px;
-    padding: 6px 12px; border-radius: 14px;
-    font-size: 11px; font-weight: 600;
+  .state-label {
+    font-size: 11.5px; font-weight: 600; letter-spacing: -0.005em;
+    padding: 6px 11px; border-radius: 10px;
+    background: #FFFFFF; color: var(--muted);
+    box-shadow: 0 2px 8px -4px rgba(20,30,55,0.08), 0 0 0 1px rgba(17,24,39,0.06);
   }
+  .state-label.active { color: #1E6B47; }
+  .state-label.resting { color: #2457B8; }
+  .state-label.paused { color: #8A5A10; }
   .brand:hover .lid-arcs { opacity: 0.72; transition: opacity 0.2s var(--snappy); }
-  .side-ring-row {
-    display: flex; align-items: center; gap: 11px; margin: 4px 0 11px;
-  }
+  .side-ring-row { display: flex; align-items: center; gap: 11px; margin: 4px 0 11px; }
   .ring-wrap { width: 44px; height: 44px; position: relative; flex-shrink: 0; }
   .ring-wrap svg { width: 100%; height: 100%; transform: rotate(-90deg); }
-  .ring-wrap.spinning .ring-prog { animation: calmBreathe 2.4s ease-in-out infinite; }
   .ring-prog { transition: stroke-dashoffset 0.55s var(--smooth), stroke 0.28s var(--snappy); }
   .side-timer .sub-t { font-size: 10px; color: #6E7E9B; margin-top: 2px; }
-  .brand:hover .lid-arcs { opacity: 0.72; transition: opacity 0.2s var(--snappy); }
-  .side-ring-row {
-    display: flex; align-items: center; gap: 11px; margin: 4px 0 11px;
-  }
-  .ring-wrap { width: 44px; height: 44px; position: relative; flex-shrink: 0; }
-  .ring-wrap svg { width: 100%; height: 100%; transform: rotate(-90deg); }
-  .ring-wrap.spinning .ring-prog { animation: calmBreathe 2.4s ease-in-out infinite; }
-  .ring-prog { transition: stroke-dashoffset 0.55s var(--smooth), stroke 0.28s var(--snappy); }
-  .side-timer .sub-t { font-size: 10px; color: #6E7E9B; margin-top: 2px; }
-  .chip .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-  .chip.mint .dot, .chip.blue .dot { animation: calmBreathe 2.8s ease-in-out infinite; }
-  .chip.mint .dot, .chip.blue .dot { animation: calmBreathe 2.8s ease-in-out infinite; }
-  .chip.mint { background: var(--mint-bg); color: var(--mint-fg); }
-  .chip.blue { background: var(--blue-bg); color: var(--blue-fg); }
-  .chip.amber { background: var(--amber-bg); color: var(--amber-fg); }
 
   /* Reusable Porcelain Card */
   .card {
@@ -538,12 +574,40 @@
             <div class="sub" id="pageSub">—</div>
           </div>
           <div class="top-controls">
-            <div class="date-nav">
-              <button class="d-btn" id="prevDay" title="Previous day">‹</button>
-              <input class="d-input" type="date" id="datePicker">
-              <button class="d-btn" id="nextDay" title="Next day">›</button>
+            <div class="date-wrap" id="dateWrap">
+              <div class="date-nav">
+                <button class="d-btn" id="prevDay" title="Previous day">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg>
+                </button>
+                <button class="d-trigger" id="calTrigger" title="Choose date">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
+                  <span id="calLabel">—</span>
+                </button>
+                <button class="d-btn" id="nextDay" title="Next day">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg>
+                </button>
+              </div>
+              <div class="cal-pop" id="calPop">
+                <div class="cal-in">
+                  <div class="cal-head">
+                    <button class="d-btn" id="calPrevM" title="Previous month">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m15 18-6-6 6-6"/></svg>
+                    </button>
+                    <div class="cal-month" id="calMonthLbl">—</div>
+                    <button class="d-btn" id="calNextM" title="Next month">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="m9 18 6-6-6-6"/></svg>
+                    </button>
+                  </div>
+                  <div class="cal-wk"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+                  <div class="cal-days" id="calDays"></div>
+                  <div class="cal-foot">
+                    <span style="font-size:10.5px;color:#8E97A9;">Select a day</span>
+                    <button class="cal-link" id="calTodayBtn">Today</button>
+                  </div>
+                </div>
+              </div>
             </div>
-            <div class="chip mint" id="liveChip"><span class="dot"></span>Tracking live</div>
+            <div class="state-label active" id="liveChip">Active</div>
           </div>
         </div>
 
@@ -862,9 +926,9 @@ async function refresh() {
     todayDate = st.today;
     if (!selectedDate) {
       selectedDate = todayDate;
-      $('datePicker').value = selectedDate;
+      syncCalView(selectedDate);
     }
-    $('datePicker').max = todayDate;
+    $('calLabel').textContent = shortDateLabel(selectedDate);
     $('nextDay').disabled = selectedDate >= todayDate;
     $('pageSub').textContent = niceDate(selectedDate);
 
@@ -894,24 +958,24 @@ async function refresh() {
     $('pauseBtn').textContent = st.paused ? 'Resume' : 'Pause';
     if (st.paused) {
       $('sideRuleLabel').textContent = 'Timer paused';
-      $('liveChip').className = 'chip amber';
-      $('liveChip').innerHTML = '<span class="dot"></span>Paused';
+      $('liveChip').className = 'state-label paused';
+      $('liveChip').textContent = 'Paused';
     } else if (st.mode === 'waiting') {
       $('sideRuleLabel').textContent = 'Break due';
-      $('liveChip').className = 'chip mint';
-      $('liveChip').innerHTML = '<span class="dot"></span>Click top-left card';
+      $('liveChip').className = 'state-label resting';
+      $('liveChip').textContent = 'Break due';
     } else if (st.mode === 'resting') {
       $('sideRuleLabel').textContent = 'Resting eyes';
-      $('liveChip').className = 'chip blue';
-      $('liveChip').innerHTML = '<span class="dot"></span>Resting';
+      $('liveChip').className = 'state-label resting';
+      $('liveChip').textContent = 'Resting';
     } else if (st.idle) {
-      $('sideRuleLabel').textContent = 'Paused (AFK)';
-      $('liveChip').className = 'chip amber';
-      $('liveChip').innerHTML = '<span class="dot"></span>Idle';
+      $('sideRuleLabel').textContent = 'Paused (idle)';
+      $('liveChip').className = 'state-label paused';
+      $('liveChip').textContent = 'Idle';
     } else {
       $('sideRuleLabel').textContent = 'Next eye break';
-      $('liveChip').className = 'chip mint';
-      $('liveChip').innerHTML = '<span class="dot"></span>Tracking live';
+      $('liveChip').className = 'state-label active';
+      $('liveChip').textContent = 'Active';
     }
 
     // Settings toggles
@@ -1006,7 +1070,7 @@ async function refresh() {
           const pct = audioTot > 0 ? Math.min(100, Math.round((a.bg_audio_seconds / audioTot) * 100)) : 0;
           return `<div class="app-row" onclick="openAppModal('${escapeHtml(a.name).replace(/'/g,"\\'")}')">
             <div class="app-ico">${iconHtml(a.name, a.exe_path)}</div>
-            <div><div class="app-name">${escapeHtml(a.name)} ${isNow ? '<span class="chip mint" style="padding:2px 7px;font-size:9.5px;margin-left:4px;">Playing</span>' : ''}</div><div class="app-sub">Background audio · separate from screen time</div></div>
+            <div><div class="app-name">${escapeHtml(a.name)} ${isNow ? '<span style="font-size:10px;font-weight:600;color:#1E6B47;margin-left:6px;">Playing</span>' : ''}</div><div class="app-sub">Background audio · separate from screen time</div></div>
             <div class="app-mid tabular"><strong>${fmtDur(a.seconds)}</strong> on screen</div>
             <div class="share-track"><div class="share-fill mint" style="width:${Math.max(4, pct)}%"></div></div>
             <div class="app-right tabular"><strong>${fmtDur(a.bg_audio_seconds)}</strong><div>audio</div></div>
@@ -1042,9 +1106,9 @@ async function refresh() {
 
     if (week.prev_week_total_seconds > 0 && activeDays >= 7) {
       const diffPct = Math.round(((weekSum - week.prev_week_total_seconds) / week.prev_week_total_seconds) * 100);
-      const cls = diffPct <= 0 ? 'chip mint' : 'chip amber';
-      const arrow = diffPct <= 0 ? '↓' : '↑';
-      $('weekDeltaWrap').innerHTML = `<span class="${cls}">${arrow} ${Math.abs(diffPct)}% vs last week</span>`;
+      const col = diffPct <= 0 ? '#1E6B47' : '#8A5A10';
+      const arrow = diffPct <= 0 ? 'Down' : 'Up';
+      $('weekDeltaWrap').innerHTML = `<span style="font-size:11px;font-weight:600;color:${col};">${arrow} ${Math.abs(diffPct)}% vs last week</span>`;
     } else {
       $('weekDeltaWrap').innerHTML = '';
     }
@@ -1082,15 +1146,76 @@ function formatHour(h) {
   const suf = h >= 12 ? 'PM' : 'AM';
   return `${h % 12 === 0 ? 12 : h % 12} ${suf}`;
 }
+let calYear = 0, calMonth = 0;
+function shortDateLabel(iso) {
+  if (!iso) return '—';
+  const [y,m,d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+}
+function syncCalView(iso) {
+  const [y,m] = iso.split('-').map(Number);
+  calYear = y; calMonth = m - 1;
+}
+function renderCalendar() {
+  const dt = new Date(calYear, calMonth, 1);
+  $('calMonthLbl').textContent = dt.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+  const firstDow = (dt.getDay() + 6) % 7;
+  const daysInM = new Date(calYear, calMonth + 1, 0).getDate();
+  let html = '';
+  for (let i = 0; i < firstDow; i++) html += '<div></div>';
+  for (let d = 1; d <= daysInM; d++) {
+    const iso = `${calYear}-${String(calMonth+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    const isFuture = todayDate && iso > todayDate;
+    const isToday = iso === todayDate;
+    const isSel = iso === selectedDate;
+    const cls = `cal-day${isToday ? ' today' : ''}${isSel ? ' selected' : ''}`;
+    html += `<button class="${cls}" ${isFuture ? 'disabled' : `onclick="pickDate('${iso}');closeCal();"`}>${d}</button>`;
+  }
+  $('calDays').innerHTML = html;
+  const maxDt = todayDate ? new Date(todayDate.split('-')[0], Number(todayDate.split('-')[1]) - 1, 1) : new Date();
+  $('calNextM').disabled = new Date(calYear, calMonth, 1) >= maxDt;
+}
+function closeCal() { $('calPop').classList.remove('open'); }
+$('calTrigger').onclick = e => {
+  e.stopPropagation();
+  if (!$('calPop').classList.contains('open')) {
+    if (selectedDate) syncCalView(selectedDate);
+    renderCalendar();
+    $('calPop').classList.add('open');
+  } else {
+    closeCal();
+  }
+};
+$('calPrevM').onclick = e => {
+  e.stopPropagation();
+  calMonth--;
+  if (calMonth < 0) { calMonth = 11; calYear--; }
+  renderCalendar();
+};
+$('calNextM').onclick = e => {
+  e.stopPropagation();
+  calMonth++;
+  if (calMonth > 11) { calMonth = 0; calYear++; }
+  renderCalendar();
+};
+$('calTodayBtn').onclick = e => {
+  e.stopPropagation();
+  if (todayDate) pickDate(todayDate);
+  closeCal();
+};
+document.addEventListener('click', e => {
+  if (!$('dateWrap').contains(e.target)) closeCal();
+});
+
 function pickDate(d) {
   selectedDate = d;
-  $('datePicker').value = d;
+  syncCalView(d);
+  $('calLabel').textContent = shortDateLabel(d);
   refresh();
 }
 
 $('prevDay').onclick = () => pickDate(shiftDate(selectedDate, -1));
 $('nextDay').onclick = () => { if (selectedDate < todayDate) pickDate(shiftDate(selectedDate, 1)); };
-$('datePicker').onchange = e => { if (e.target.value) pickDate(e.target.value); };
 
 $('breakNowBtn').onclick = () => postAction({ action: 'trigger_break' });
 $('snoozeBtn').onclick = () => postAction({ action: 'snooze' });
