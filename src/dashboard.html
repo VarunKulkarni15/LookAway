@@ -684,7 +684,7 @@
           <div class="card">
             <div class="sec-head">
               <h2>Screen time by app</h2>
-              <span>Click any app for weekly stats &amp; open counts</span>
+              <span>Click any app for weekly stats &amp; switch counts</span>
             </div>
             <div class="app-list" id="appsFullList"></div>
           </div>
@@ -798,7 +798,7 @@
       </div>
       <div class="m-stats">
         <div class="m-stat"><div class="v tabular" id="mWeekTime">0s</div><div class="k">Screen time (7d)</div></div>
-        <div class="m-stat"><div class="v tabular" id="mWeekOpens">0</div><div class="k">Opens this week</div></div>
+        <div class="m-stat"><div class="v tabular" id="mWeekOpens">0</div><div class="k">Switches this week</div></div>
         <div class="m-stat"><div class="v tabular" id="mAvgSess">0s</div><div class="k">Avg session</div></div>
       </div>
       <div class="m-stat" id="mAudioRow" style="display:none;background:#F1F8F5;">
@@ -1107,7 +1107,7 @@ async function refresh() {
       a => `<div class="app-row compact"><div class="app-ico">${iconHtml(a.name, a.exe_path)}</div><div><div class="app-name"></div><div class="app-sub"></div></div><div class="tabular js-time" style="font-size:12.5px;font-weight:700;"></div></div>`,
       (el, a) => {
         el.querySelector('.app-name').textContent = a.name;
-        el.querySelector('.app-sub').textContent = `${a.opens} ${a.opens===1?'open':'opens'} · ${a.first_seen}`;
+        el.querySelector('.app-sub').textContent = `${a.opens} ${a.opens===1?'switch':'switches'} · ${a.first_seen}`;
         el.querySelector('.js-time').textContent = fmtDur(a.seconds);
       }
     );
@@ -1122,7 +1122,7 @@ async function refresh() {
         const pct = Math.min(100, Math.round((a.seconds / totalSec) * 100));
         el.querySelector('.app-name').textContent = a.name;
         el.querySelector('.app-sub').textContent = `${a.first_seen} – ${a.last_seen}`;
-        el.querySelector('.app-mid').innerHTML = `<strong>${a.opens}</strong> ${a.opens===1?'open':'opens'} · ${a.breaks || 0} break${a.breaks===1?'':'s'}`;
+        el.querySelector('.app-mid').innerHTML = `<strong>${a.opens}</strong> ${a.opens===1?'switch':'switches'} · ${a.breaks || 0} break${a.breaks===1?'':'s'}`;
         el.querySelector('.share-fill').style.width = `${Math.max(2, pct)}%`;
         el.querySelector('.app-right strong').textContent = fmtDur(a.seconds);
         el.querySelector('.js-pct').textContent = `${pct}%`;
