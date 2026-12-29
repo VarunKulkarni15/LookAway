@@ -4,7 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Look Away</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='64' y2='64'%3E%3Cstop stop-color='%23DCEEFF'/%3E%3Cstop offset='1' stop-color='%23B8D8FF'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='19' fill='url(%23g)'/%3E%3Cpath d='M12 27C16 36 22 36 26 27' stroke='%23131722' stroke-width='5.5' stroke-linecap='round' fill='none'/%3E%3Cpath d='M38 27C42 36 48 36 52 27' stroke='%23131722' stroke-width='5.5' stroke-linecap='round' fill='none'/%3E%3Crect x='22' y='43' width='20' height='6' rx='3' fill='%232A72E8'/%3E%3C/svg%3E">
+<link rel="icon" type="image/x-icon" href="/favicon.ico">
+<link rel="shortcut icon" href="/favicon.ico">
+<meta name="theme-color" content="#F5F7FB">
 <style>
   :root {
     --ink: #131722;
@@ -22,6 +24,7 @@
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
     height: 100%;
+    overflow: hidden;
     font-family: 'Segoe UI Variable Display', 'Segoe UI Variable Text', 'Inter', -apple-system, 'Segoe UI', sans-serif;
     -webkit-font-smoothing: antialiased;
     color: var(--ink);
@@ -33,9 +36,11 @@
   .tabular { font-variant-numeric: tabular-nums; }
 
   .frame {
-    min-height: 100vh;
-    padding: 16px 20px;
+    height: 100vh;
+    width: 100%;
+    padding: 12px 14px;
     display: flex;
+    overflow: hidden;
   }
   /* Apple HIG / SwiftUI motion tokens: .smooth (critically damped) & .snappy (tactile) */
   :root {
@@ -99,9 +104,9 @@
 
   .app-shell {
     flex: 1;
-    max-width: 1240px;
-    margin: 0 auto;
-    border-radius: 26px;
+    width: 100%;
+    height: 100%;
+    border-radius: 24px;
     padding: 6px;
     background: linear-gradient(180deg, #FFFFFF 0%, #F1F3F8 100%);
     box-shadow:
@@ -110,7 +115,8 @@
       inset 0 0 0 1px rgba(255,255,255,0.96),
       0 0 0 1px rgba(17, 24, 39, 0.05);
     display: flex;
-    animation: shellEnter 0.5s var(--ease) both;
+    overflow: hidden;
+    animation: shellEnter 0.45s var(--ease) both;
   }
   .app-inner {
     flex: 1;
@@ -205,14 +211,26 @@
   .btn.primary:hover { filter: brightness(1.09); }
   .side-mini-row { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
 
-  /* Main Area */
+  /* Main Area (fixed container, subtle inner scrollbar only when content overflows) */
   .main {
-    padding: 22px 26px 26px;
+    padding: 20px 24px 22px;
     display: flex;
     flex-direction: column;
-    gap: 16px;
+    gap: 14px;
+    height: 100%;
+    min-height: 0;
     overflow-y: auto;
+    overflow-x: hidden;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(17, 24, 39, 0.12) transparent;
   }
+  .main::-webkit-scrollbar { width: 6px; }
+  .main::-webkit-scrollbar-track { background: transparent; margin: 14px 0; }
+  .main::-webkit-scrollbar-thumb {
+    background: rgba(17, 24, 39, 0.12);
+    border-radius: 6px;
+  }
+  .main::-webkit-scrollbar-thumb:hover { background: rgba(17, 24, 39, 0.22); }
   .topbar {
     display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
   }
@@ -801,6 +819,12 @@ let selectedDate = '';
 let todayDate = '';
 let activeTab = 'overview';
 let settingsLoaded = false;
+const _lastSig = {};
+function setHtmlIfChanged(id, html) {
+  if (_lastSig[id] === html) return;
+  _lastSig[id] = html;
+  $(id).innerHTML = html;
+}
 
 const TAB_TITLES = {
   overview: 'Overview',
@@ -1019,9 +1043,14 @@ async function refresh() {
     $('sBreaksSub').textContent = `${day.breaks_snoozed || 0} snoozed · ${day.breaks_skipped || 0} skipped`;
 
     if (day.first_app_name) {
-      $('sFirstApp').innerHTML = `<span class="app-ico" style="width:22px;height:22px;border-radius:6px;">${iconHtml(day.first_app_name, day.first_app_exe)}</span><span>${escapeHtml(day.first_app_name)}</span>`;
+      const fKey = `${day.first_app_name}|${day.first_app_exe || ''}`;
+      if (_lastSig['sFirstApp'] !== fKey) {
+        _lastSig['sFirstApp'] = fKey;
+        $('sFirstApp').innerHTML = `<span class="app-ico" style="width:22px;height:22px;border-radius:6px;">${iconHtml(day.first_app_name, day.first_app_exe)}</span><span>${escapeHtml(day.first_app_name)}</span>`;
+      }
       $('sFirstAppTime').textContent = `Opened at ${day.first_app_time || '—'}`;
-    } else {
+    } else if (_lastSig['sFirstApp'] !== 'none') {
+      _lastSig['sFirstApp'] = 'none';
       $('sFirstApp').textContent = '—';
       $('sFirstAppTime').textContent = 'Waiting for activity';
     }
@@ -1033,54 +1062,89 @@ async function refresh() {
 
     $('ovAppsCount').textContent = `${screenApps.length} ${screenApps.length === 1 ? 'app' : 'apps'}`;
 
-    // Overview Top 4
-    if (!screenApps.length) {
-      $('ovTopApps').innerHTML = `<div class="empty">No focused app activity recorded yet for this date.</div>`;
-    } else {
-      $('ovTopApps').innerHTML = screenApps.slice(0, 4).map(a => `
-        <div class="app-row compact" onclick="openAppModal('${escapeHtml(a.name).replace(/'/g,"\\'")}')">
-          <div class="app-ico">${iconHtml(a.name, a.exe_path)}</div>
-          <div><div class="app-name">${escapeHtml(a.name)}</div><div class="app-sub">${a.opens} ${a.opens===1?'open':'opens'} · ${escapeHtml(a.first_seen)}</div></div>
-          <div class="tabular" style="font-size:12.5px;font-weight:700;">${fmtDur(a.seconds)}</div>
-        </div>`).join('');
+    // Keyed in-place DOM sync so <img> icons NEVER reload or blink while timers tick
+    function syncRows(containerId, items, emptyText, makeRow, patchRow) {
+      const box = $(containerId);
+      if (!items.length) {
+        if (box.dataset.empty !== '1') {
+          box.dataset.empty = '1';
+          box.innerHTML = `<div class="empty">${emptyText}</div>`;
+        }
+        return;
+      }
+      if (box.dataset.empty === '1') {
+        box.dataset.empty = '0';
+        box.innerHTML = '';
+      }
+      const existing = new Map();
+      Array.from(box.children).forEach(el => {
+        if (el.dataset && el.dataset.app) existing.set(el.dataset.app, el);
+      });
+      const keep = new Set();
+      items.forEach((a, idx) => {
+        keep.add(a.name);
+        let el = existing.get(a.name);
+        if (!el) {
+          const wrap = document.createElement('div');
+          wrap.innerHTML = makeRow(a).trim();
+          el = wrap.firstElementChild;
+          el.dataset.app = a.name;
+          el.onclick = () => openAppModal(a.name);
+        }
+        patchRow(el, a);
+        if (box.children[idx] !== el) {
+          box.insertBefore(el, box.children[idx] || null);
+        }
+      });
+      existing.forEach((el, k) => { if (!keep.has(k)) el.remove(); });
     }
 
+    // Overview Top 4
+    syncRows(
+      'ovTopApps',
+      screenApps.slice(0, 4),
+      'No focused app activity recorded yet for this date.',
+      a => `<div class="app-row compact"><div class="app-ico">${iconHtml(a.name, a.exe_path)}</div><div><div class="app-name"></div><div class="app-sub"></div></div><div class="tabular js-time" style="font-size:12.5px;font-weight:700;"></div></div>`,
+      (el, a) => {
+        el.querySelector('.app-name').textContent = a.name;
+        el.querySelector('.app-sub').textContent = `${a.opens} ${a.opens===1?'open':'opens'} · ${a.first_seen}`;
+        el.querySelector('.js-time').textContent = fmtDur(a.seconds);
+      }
+    );
+
     // Apps & Usage Full List
-    if (!screenApps.length) {
-      $('appsFullList').innerHTML = `<div class="empty">No screen time recorded for this date yet.</div>`;
-    } else {
-      $('appsFullList').innerHTML = screenApps.map(a => {
+    syncRows(
+      'appsFullList',
+      screenApps,
+      'No screen time recorded for this date yet.',
+      a => `<div class="app-row"><div class="app-ico">${iconHtml(a.name, a.exe_path)}</div><div><div class="app-name"></div><div class="app-sub"></div></div><div class="app-mid tabular"></div><div class="share-track"><div class="share-fill"></div></div><div class="app-right tabular"><strong></strong><div class="js-pct"></div></div></div>`,
+      (el, a) => {
         const pct = Math.min(100, Math.round((a.seconds / totalSec) * 100));
-        return `<div class="app-row" onclick="openAppModal('${escapeHtml(a.name).replace(/'/g,"\\'")}')">
-          <div class="app-ico">${iconHtml(a.name, a.exe_path)}</div>
-          <div><div class="app-name">${escapeHtml(a.name)}</div><div class="app-sub">${escapeHtml(a.first_seen)} – ${escapeHtml(a.last_seen)}</div></div>
-          <div class="app-mid tabular"><strong>${a.opens}</strong> ${a.opens===1?'open':'opens'} · ${a.breaks || 0} break${a.breaks===1?'':'s'}</div>
-          <div class="share-track"><div class="share-fill" style="width:${Math.max(2, pct)}%"></div></div>
-          <div class="app-right tabular"><strong>${fmtDur(a.seconds)}</strong><div>${pct}%</div></div>
-        </div>`;
-      }).join('');
-    }
+        el.querySelector('.app-name').textContent = a.name;
+        el.querySelector('.app-sub').textContent = `${a.first_seen} – ${a.last_seen}`;
+        el.querySelector('.app-mid').innerHTML = `<strong>${a.opens}</strong> ${a.opens===1?'open':'opens'} · ${a.breaks || 0} break${a.breaks===1?'':'s'}`;
+        el.querySelector('.share-fill').style.width = `${Math.max(2, pct)}%`;
+        el.querySelector('.app-right strong').textContent = fmtDur(a.seconds);
+        el.querySelector('.js-pct').textContent = `${pct}%`;
+      }
+    );
 
     // Background Audio sections (Overview + Apps tab)
     const audioTot = day.total_bg_audio_seconds || 0;
     $('bgAudioTotalLbl').textContent = `${fmtDur(audioTot)} listening`;
-    const audioHtml = audioApps.length
-      ? audioApps.map(a => {
-          const isNow = isToday && (st.playing_bg_now || []).includes(a.name);
-          const pct = audioTot > 0 ? Math.min(100, Math.round((a.bg_audio_seconds / audioTot) * 100)) : 0;
-          return `<div class="app-row" onclick="openAppModal('${escapeHtml(a.name).replace(/'/g,"\\'")}')">
-            <div class="app-ico">${iconHtml(a.name, a.exe_path)}</div>
-            <div><div class="app-name">${escapeHtml(a.name)} ${isNow ? '<span style="font-size:10px;font-weight:600;color:#1E6B47;margin-left:6px;">Playing</span>' : ''}</div><div class="app-sub">Background audio · separate from screen time</div></div>
-            <div class="app-mid tabular"><strong>${fmtDur(a.seconds)}</strong> on screen</div>
-            <div class="share-track"><div class="share-fill mint" style="width:${Math.max(4, pct)}%"></div></div>
-            <div class="app-right tabular"><strong>${fmtDur(a.bg_audio_seconds)}</strong><div>audio</div></div>
-          </div>`;
-        }).join('')
-      : `<div class="empty">No background audio detected on this date.</div>`;
-    $('bgAudioList').innerHTML = audioHtml;
+    const makeAudioRow = a => `<div class="app-row"><div class="app-ico">${iconHtml(a.name, a.exe_path)}</div><div><div class="app-name"></div><div class="app-sub">Background audio · separate from screen time</div></div><div class="app-mid tabular"></div><div class="share-track"><div class="share-fill mint"></div></div><div class="app-right tabular"><strong></strong><div>audio</div></div></div>`;
+    const patchAudioRow = (el, a) => {
+      const isNow = isToday && (st.playing_bg_now || []).includes(a.name);
+      const pct = audioTot > 0 ? Math.min(100, Math.round((a.bg_audio_seconds / audioTot) * 100)) : 0;
+      el.querySelector('.app-name').innerHTML = `${escapeHtml(a.name)}${isNow ? ' <span style="font-size:10px;font-weight:600;color:#1E6B47;margin-left:6px;">Playing</span>' : ''}`;
+      el.querySelector('.app-mid').innerHTML = `<strong>${fmtDur(a.seconds)}</strong> on screen`;
+      el.querySelector('.share-fill').style.width = `${Math.max(4, pct)}%`;
+      el.querySelector('.app-right strong').textContent = fmtDur(a.bg_audio_seconds);
+    };
+    syncRows('bgAudioList', audioApps, 'No background audio detected on this date.', makeAudioRow, patchAudioRow);
     if (audioApps.length) {
       $('ovAudioCard').style.display = 'block';
-      $('ovAudioList').innerHTML = audioHtml;
+      syncRows('ovAudioList', audioApps, '', makeAudioRow, patchAudioRow);
     } else {
       $('ovAudioCard').style.display = 'none';
     }
@@ -1114,7 +1178,7 @@ async function refresh() {
     }
 
     const wMax = Math.max(60, ...week.days.map(d => d.total_seconds));
-    $('weekBars').innerHTML = week.days.map(d => {
+    setHtmlIfChanged('weekBars', week.days.map(d => {
       const pct = d.total_seconds > 0 ? Math.max(8, Math.round((d.total_seconds / wMax) * 100)) : 4;
       const cls = `wb ${d.date === selectedDate ? 'selected' : ''} ${d.date === todayDate ? 'today' : ''}`;
       return `<div class="${cls}" onclick="pickDate('${d.date}')" title="${niceDate(d.date)}: ${fmtDur(d.total_seconds)}">
@@ -1122,7 +1186,7 @@ async function refresh() {
         <div class="wb-t"><div class="wb-f" style="height:${pct}%"></div></div>
         <span class="dy">${d.date === todayDate ? 'Today' : shortDay(d.date)}</span>
       </div>`;
-    }).join('');
+    }).join(''));
 
     // Hourly bars (both Overview & Weekly Trends)
     const hrs = day.hourly_seconds || new Array(24).fill(0);
@@ -1135,9 +1199,9 @@ async function refresh() {
       return `<div class="hbar ${v > 0 ? 'on' : ''}" style="height:${v > 0 ? pct : 4}%" title="${formatHour(i)}: ${fmtDur(v)}"></div>`;
     }).join('');
     $('hourPeakLbl').textContent = peakText;
-    $('hourBars').innerHTML = barsHtml;
+    setHtmlIfChanged('hourBars', barsHtml);
     $('ovHourPeak').textContent = peakText;
-    $('ovHourBars').innerHTML = barsHtml;
+    setHtmlIfChanged('ovHourBars', barsHtml);
 
   } catch (e) {}
 }
