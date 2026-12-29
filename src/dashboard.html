@@ -1107,7 +1107,7 @@ $('saveSettingsBtn').onclick = async () => {
   const idle_minutes = Math.max(1, Math.min(30, parseInt($('inpIdleMin').value, 10) || 2));
   const ignored_apps = $('inpIgnored').value.trim();
   await postAction({ action: 'update_settings', work_minutes, rest_seconds, idle_minutes, ignored_apps });
-  $('saveMsg').textContent = 'Saved ✓';
+  $('saveMsg').textContent = 'Saved';
   setTimeout(() => { $('saveMsg').textContent = ''; }, 2200);
 };
 
