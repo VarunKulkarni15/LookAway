@@ -174,7 +174,7 @@ pub fn get_active_audio_exes() -> Vec<String> {
                     com_release(meter);
                 }
 
-                if peak > 0.002 {
+                if peak > 0.0002 {
                     let ctrl2 = com_qi(ctrl, &IID_IAUDIO_SESSION_CONTROL2);
                     if !ctrl2.is_null() {
                         // IAudioSessionControl2::GetProcessId (slot 14)

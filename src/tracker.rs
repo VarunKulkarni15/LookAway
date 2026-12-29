@@ -383,8 +383,7 @@ pub struct Tracker {
     pub playing_bg_now: Vec<String>,
     last_app_key: Option<String>,
     last_save_tick: u32,
-    audio_poll_tick: u32,
-    cached_audio_exes: Vec<String>,
+    audio_hangover: HashMap<String, (String, u8)>, // lower_name -> (exe_path, secs_left)
     was_idle: bool,
     last_input_tick: u32,
 }
@@ -402,8 +401,7 @@ impl Tracker {
             playing_bg_now: Vec::new(),
             last_app_key: None,
             last_save_tick: 0,
-            audio_poll_tick: 0,
-            cached_audio_exes: Vec::new(),
+            audio_hangover: HashMap::new(),
             was_idle: false,
             last_input_tick: get_last_input_tick(),
         }
@@ -514,21 +512,72 @@ impl Tracker {
             }
         }
 
-        // Poll active audio sessions every 2 seconds for Spotify / media background detection.
-        self.audio_poll_tick += 1;
-        if self.audio_poll_tick >= 2 {
-            self.audio_poll_tick = 0;
-            self.cached_audio_exes = get_active_audio_exes();
+        // Poll active audio every second with a 6s hangover so quiet scenes/gaps don't drop time.
+        let active_exes = get_active_audio_exes();
+        for exe in active_exes {
+            let key = friendly_app_name(&exe, "").to_lowercase();
+            self.audio_hangover.insert(key, (exe, 6));
+        }
+        let mut still_active = Vec::new();
+        self.audio_hangover.retain(|_, (exe, ttl)| {
+            if *ttl == 0 {
+                return false;
+            }
+            *ttl -= 1;
+            still_active.push(exe.clone());
+            true
+        });
+
+        let mut fg_playing_audio = false;
+        if let Some((_, ref fg_name)) = get_foreground_app() {
+            let low = fg_name.to_lowercase();
+            if self.audio_hangover.contains_key(&low) {
+                fg_playing_audio = true;
+            }
+        }
+
+        // If the focused app is actively playing video/audio (e.g. VLC movie), don't mark user AFK.
+        let effective_idle = is_idle && !fg_playing_audio;
+        if effective_idle != self.was_idle {
+            if self.was_idle && !effective_idle {
+                self.today.desktop_opens += 1;
+            }
+            self.was_idle = effective_idle;
+        }
+
+        if !effective_idle && is_idle {
+            // Credit the active foreground media app even without mouse movement.
+            self.today.total_seconds += 1;
+            let hour = (now.wHour as usize).min(23);
+            self.today.hourly_seconds[hour] += 1;
+            if let Some((exe_path, name)) = get_foreground_app() {
+                if !cfg.is_ignored(&name, &exe_path) {
+                    fg_name_lower = name.to_lowercase();
+                    fg_name_opt = Some(name.clone());
+                    let entry = self.today.apps.entry(name.clone()).or_insert_with(|| AppEntry {
+                        exe_path: exe_path.clone(),
+                        name: name.clone(),
+                        seconds: 0,
+                        bg_audio_seconds: 0,
+                        opens: 0,
+                        breaks: 0,
+                        first_seen: now_str.clone(),
+                        last_seen: now_str.clone(),
+                    });
+                    entry.seconds += 1;
+                    entry.last_seen = now_str.clone();
+                }
+            }
         }
 
         self.playing_bg_now.clear();
-        for exe in &self.cached_audio_exes {
+        for exe in &still_active {
             let name = friendly_app_name(exe, "");
             if cfg.is_ignored(&name, exe) {
                 continue;
             }
             // Only count as background audio when it's NOT the currently focused foreground app.
-            if !is_idle && name.to_lowercase() == fg_name_lower && fg_name_opt.is_some() {
+            if !effective_idle && name.to_lowercase() == fg_name_lower && fg_name_opt.is_some() {
                 continue;
             }
             if !self.playing_bg_now.contains(&name) {
@@ -558,7 +607,11 @@ impl Tracker {
             save_day_log(&self.today);
         }
 
-        idle_ms
+        if effective_idle {
+            idle_ms
+        } else {
+            0
+        }
     }
 
     pub fn save_now(&self) {
