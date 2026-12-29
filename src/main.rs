@@ -60,6 +60,8 @@ const TIMER_TICK_ID: usize = 1;
 const WM_TRAY: u32 = WM_APP + 10;
 const WM_MOUSELEAVE: u32 = 0x02A3;
 const WM_MOUSEACTIVATE: u32 = 0x0021;
+const WM_CLOSE: u32 = 0x0010;
+const WM_ENDSESSION: u32 = 0x0016;
 const MA_NOACTIVATE: isize = 3;
 
 const CMD_OPEN_DASHBOARD: usize = 1000;
@@ -674,6 +676,17 @@ unsafe extern "system" fn quit_card_proc(hwnd: HWND, msg: u32, wparam: WPARAM, l
     let lw = QUIT_CARD_W + qpad * 2.0;
     let lh = QUIT_CARD_H + qpad * 2.0;
     match msg {
+        // Block Alt+F4 / WM_CLOSE on the quit card; just hide it back to background.
+        WM_CLOSE => {
+            APP.with(|cell| {
+                if let Ok(mut opt) = cell.try_borrow_mut() {
+                    if let Some(st) = opt.as_mut() {
+                        hide_quit_overlay(st);
+                    }
+                }
+            });
+            0
+        }
         WM_KEYDOWN if wparam == 27 => {
             APP.with(|cell| {
                 if let Ok(mut opt) = cell.try_borrow_mut() {
@@ -742,6 +755,18 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
     match msg {
         // Never activate or steal focus/controls from Minecraft or any foreground app!
         WM_MOUSEACTIVATE => MA_NOACTIVATE,
+        // Ignore Alt+F4 / WM_CLOSE on the break overlay: only Tray -> Quit can exit the app.
+        WM_CLOSE => 0,
+        WM_ENDSESSION => {
+            APP.with(|cell| {
+                if let Ok(mut opt) = cell.try_borrow_mut() {
+                    if let Some(st) = opt.as_mut() {
+                        st.tracker.save_now();
+                    }
+                }
+            });
+            0
+        }
         WM_TIMER if wparam == TIMER_TICK_ID => {
             APP.with(|cell| {
                 if let Ok(mut opt) = cell.try_borrow_mut() {
