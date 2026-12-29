@@ -1,10 +1,14 @@
 use std::env;
 use std::fs;
+use std::os::windows::process::CommandExt;
 use std::path::PathBuf;
+use std::process::Command;
 use windows_sys::Win32::System::Registry::{
     RegCloseKey, RegDeleteValueW, RegOpenKeyExW, RegQueryValueExW, RegSetValueExW,
     HKEY, HKEY_CURRENT_USER, KEY_READ, KEY_WRITE, REG_SZ,
 };
+
+const CREATE_NO_WINDOW: u32 = 0x08000000;
 
 const RUN_KEY_PATH: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const APP_VALUE_NAME: &str = "LookAway202020";
@@ -180,4 +184,44 @@ pub fn set_autostart(enabled: bool) -> bool {
         RegCloseKey(key);
         ok
     }
+}
+
+/// Creates a Start Menu shortcut so "Look Away" appears in Windows Search immediately.
+pub fn ensure_start_menu_shortcut() {
+    let (Some(appdata), Ok(exe)) = (env::var_os("APPDATA"), env::current_exe()) else {
+        return;
+    };
+    let lnk = PathBuf::from(appdata)
+        .join("Microsoft")
+        .join("Windows")
+        .join("Start Menu")
+        .join("Programs")
+        .join("Look Away.lnk");
+
+    let exe_str = exe.to_string_lossy().replace('\'', "''");
+    let work_dir = exe
+        .parent()
+        .map(|p| p.to_string_lossy().replace('\'', "''"))
+        .unwrap_or_default();
+    let lnk_str = lnk.to_string_lossy().replace('\'', "''");
+
+    let script = format!(
+        "$ws=New-Object -ComObject WScript.Shell; \
+         $sc=$ws.CreateShortcut('{lnk}'); \
+         if($sc.TargetPath -ne '{exe}'){{ \
+           $sc.TargetPath='{exe}'; \
+           $sc.WorkingDirectory='{wd}'; \
+           $sc.Description='Look Away - 20-20-20 Eye Rule & Screen Time'; \
+           $sc.IconLocation='{exe},0'; \
+           $sc.Save() \
+         }}",
+        lnk = lnk_str,
+        exe = exe_str,
+        wd = work_dir
+    );
+
+    let _ = Command::new("powershell")
+        .args(["-NoProfile", "-WindowStyle", "Hidden", "-Command", &script])
+        .creation_flags(CREATE_NO_WINDOW)
+        .spawn();
 }
