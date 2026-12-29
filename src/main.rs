@@ -716,6 +716,13 @@ unsafe extern "system" fn quit_card_proc(hwnd: HWND, msg: u32, wparam: WPARAM, l
                             QuitHit::ConfirmQuit => {
                                 hide_quit_overlay(st);
                                 st.tracker.save_now();
+                                let now_ep = std::time::SystemTime::now()
+                                    .duration_since(std::time::UNIX_EPOCH)
+                                    .map(|d| d.as_secs())
+                                    .unwrap_or(0);
+                                st.config.timer_remaining_secs = Some(st.work_remaining.as_secs());
+                                st.config.timer_saved_epoch = Some(now_ep);
+                                st.config.save();
                                 DestroyWindow(st.quit_card_hwnd);
                                 DestroyWindow(st.quit_dim_hwnd);
                                 DestroyWindow(st.hwnd);
@@ -784,6 +791,16 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
                                 if st.work_remaining.is_zero() {
                                     show_overlay(st);
                                 }
+                            }
+                            let rem_s = st.work_remaining.as_secs();
+                            if rem_s % 15 == 0 {
+                                let now_ep = std::time::SystemTime::now()
+                                    .duration_since(std::time::UNIX_EPOCH)
+                                    .map(|d| d.as_secs())
+                                    .unwrap_or(0);
+                                st.config.timer_remaining_secs = Some(rem_s);
+                                st.config.timer_saved_epoch = Some(now_ep);
+                                st.config.save();
                             }
                             update_tray_tooltip(st);
                             sync_shared(st);
@@ -1014,7 +1031,18 @@ fn main() {
             cfg.save();
         }
 
-        let init_work = Duration::from_secs((cfg.work_minutes.max(1) as u64) * 60);
+        let mut init_work = Duration::from_secs((cfg.work_minutes.max(1) as u64) * 60);
+        // Resume remaining break timer if restarted recently (within work interval).
+        let now_epoch = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_secs())
+            .unwrap_or(0);
+        if let (Some(rem), Some(saved_at)) = (cfg.timer_remaining_secs, cfg.timer_saved_epoch) {
+            let gap = now_epoch.saturating_sub(saved_at);
+            if gap < 600 && rem > 0 && rem <= init_work.as_secs() {
+                init_work = Duration::from_secs(rem);
+            }
+        }
         let tracker = Tracker::new();
         let shared = Arc::new(Mutex::new(SharedState {
             status: StatusSnapshot {
@@ -1151,7 +1179,7 @@ fn main() {
         );
 
         let fonts = Fonts::load_system();
-        let mut app_state = AppState {
+    let mut app_state = AppState {
             hwnd,
             fonts,
             scale,

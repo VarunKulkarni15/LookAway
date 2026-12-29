@@ -22,6 +22,8 @@ pub struct Config {
     pub rest_seconds: u32,
     pub idle_minutes: u32,
     pub ignored_apps: String,
+    pub timer_remaining_secs: Option<u64>,
+    pub timer_saved_epoch: Option<u64>,
 }
 
 impl Default for Config {
@@ -34,6 +36,8 @@ impl Default for Config {
             rest_seconds: 20,
             idle_minutes: 2,
             ignored_apps: "flarial.launcher,lockapp,searchhost,startmenuexperiencehost,shellexperiencehost".to_string(),
+            timer_remaining_secs: None,
+            timer_saved_epoch: None,
         }
     }
 }
@@ -94,6 +98,12 @@ impl Config {
                                 }
                             }
                             "ignored_apps" => cfg.ignored_apps = v.to_string(),
+                            "timer_remaining_secs" => {
+                                cfg.timer_remaining_secs = v.parse::<u64>().ok();
+                            }
+                            "timer_saved_epoch" => {
+                                cfg.timer_saved_epoch = v.parse::<u64>().ok();
+                            }
                             _ => {}
                         }
                     }
@@ -113,7 +123,7 @@ impl Config {
                 let _ = fs::create_dir_all(parent);
             }
             let data = format!(
-                "sound_enabled={}\nauto_start={}\nidle_pause={}\nwork_minutes={}\nrest_seconds={}\nidle_minutes={}\nignored_apps={}\n",
+                "sound_enabled={}\nauto_start={}\nidle_pause={}\nwork_minutes={}\nrest_seconds={}\nidle_minutes={}\nignored_apps={}\ntimer_remaining_secs={}\ntimer_saved_epoch={}\n",
                 if self.sound_enabled { 1 } else { 0 },
                 if self.auto_start { 1 } else { 0 },
                 if self.idle_pause { 1 } else { 0 },
@@ -121,6 +131,8 @@ impl Config {
                 self.rest_seconds,
                 self.idle_minutes,
                 self.ignored_apps,
+                self.timer_remaining_secs.map(|n| n.to_string()).unwrap_or_default(),
+                self.timer_saved_epoch.map(|n| n.to_string()).unwrap_or_default(),
             );
             let _ = fs::write(path, data);
         }
