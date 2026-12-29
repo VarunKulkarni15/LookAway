@@ -386,6 +386,8 @@ pub struct Tracker {
     audio_hangover: HashMap<String, (String, u8)>, // lower_name -> (exe_path, secs_left)
     was_idle: bool,
     last_input_tick: u32,
+    /// Trailing seconds buffered since last physical input so we can retroactively trim them on AFK.
+    pending_idle_log: Vec<(String, usize)>, // (app_name, hour)
 }
 
 impl Tracker {
@@ -404,6 +406,7 @@ impl Tracker {
             audio_hangover: HashMap::new(),
             was_idle: false,
             last_input_tick: get_last_input_tick(),
+            pending_idle_log: Vec::new(),
         }
     }
 
@@ -460,24 +463,73 @@ impl Tracker {
             self.today.first_mouse_time = Some(now_str.clone());
             self.today.first_mouse_minute = Some(now.wHour as u32 * 60 + now.wMinute as u32);
         }
+        // If real input happened or foreground media is playing, confirm pending seconds.
+        let input_moved = cur_input_tick != self.last_input_tick;
+        if input_moved || idle_ms < 2_000 {
+            self.pending_idle_log.clear();
+        }
         self.last_input_tick = cur_input_tick;
+
+        // Poll active audio every second with a 6s hangover so quiet scenes/gaps don't drop time.
+        let active_exes = get_active_audio_exes();
+        for exe in active_exes {
+            let key = friendly_app_name(&exe, "").to_lowercase();
+            self.audio_hangover.insert(key, (exe, 6));
+        }
+        let mut still_active = Vec::new();
+        self.audio_hangover.retain(|_, (exe, ttl)| {
+            if *ttl == 0 {
+                return false;
+            }
+            *ttl -= 1;
+            still_active.push(exe.clone());
+            true
+        });
+
+        let fg_app = get_foreground_app();
+        let fg_playing_audio = fg_app
+            .as_ref()
+            .map(|(_, n)| self.audio_hangover.contains_key(&n.to_lowercase()))
+            .unwrap_or(false);
+        if fg_playing_audio {
+            self.pending_idle_log.clear();
+        }
 
         let idle_threshold_ms = cfg.idle_minutes.max(1) * 60_000;
         let is_idle = idle_ms >= idle_threshold_ms;
-        if self.was_idle && !is_idle {
-            self.today.desktop_opens += 1;
+        // ManicTime / ActivityWatch heuristic: active foreground audio keeps user non-AFK.
+        let effective_idle = is_idle && !fg_playing_audio;
+
+        let was_prev_idle = self.was_idle;
+        if effective_idle != self.was_idle {
+            if effective_idle && !was_prev_idle && !self.pending_idle_log.is_empty() {
+                // Retroactively trim the trailing idle seconds counted before threshold tripped.
+                let trim_list = std::mem::take(&mut self.pending_idle_log);
+                for (app_name, hour) in trim_list {
+                    self.today.total_seconds = self.today.total_seconds.saturating_sub(1);
+                    if hour < 24 {
+                        self.today.hourly_seconds[hour] =
+                            self.today.hourly_seconds[hour].saturating_sub(1);
+                    }
+                    if let Some(entry) = self.today.apps.get_mut(&app_name) {
+                        entry.seconds = entry.seconds.saturating_sub(1);
+                    }
+                }
+            } else if was_prev_idle && !effective_idle {
+                self.today.desktop_opens += 1;
+            }
+            self.was_idle = effective_idle;
         }
-        self.was_idle = is_idle;
 
         let mut fg_name_lower = String::new();
         let mut fg_name_opt = None;
 
-        if !is_idle {
+        if !effective_idle {
             self.today.total_seconds += 1;
             let hour = (now.wHour as usize).min(23);
             self.today.hourly_seconds[hour] += 1;
 
-            if let Some((exe_path, name)) = get_foreground_app() {
+            if let Some((exe_path, name)) = fg_app {
                 if !cfg.is_ignored(&name, &exe_path) {
                     fg_name_lower = name.to_lowercase();
                     fg_name_opt = Some(name.clone());
@@ -506,66 +558,16 @@ impl Tracker {
                     }
                     if switched {
                         entry.opens += 1;
-                        self.last_app_key = Some(name);
+                        self.last_app_key = Some(name.clone());
                     }
-                }
-            }
-        }
 
-        // Poll active audio every second with a 6s hangover so quiet scenes/gaps don't drop time.
-        let active_exes = get_active_audio_exes();
-        for exe in active_exes {
-            let key = friendly_app_name(&exe, "").to_lowercase();
-            self.audio_hangover.insert(key, (exe, 6));
-        }
-        let mut still_active = Vec::new();
-        self.audio_hangover.retain(|_, (exe, ttl)| {
-            if *ttl == 0 {
-                return false;
-            }
-            *ttl -= 1;
-            still_active.push(exe.clone());
-            true
-        });
-
-        let mut fg_playing_audio = false;
-        if let Some((_, ref fg_name)) = get_foreground_app() {
-            let low = fg_name.to_lowercase();
-            if self.audio_hangover.contains_key(&low) {
-                fg_playing_audio = true;
-            }
-        }
-
-        // If the focused app is actively playing video/audio (e.g. VLC movie), don't mark user AFK.
-        let effective_idle = is_idle && !fg_playing_audio;
-        if effective_idle != self.was_idle {
-            if self.was_idle && !effective_idle {
-                self.today.desktop_opens += 1;
-            }
-            self.was_idle = effective_idle;
-        }
-
-        if !effective_idle && is_idle {
-            // Credit the active foreground media app even without mouse movement.
-            self.today.total_seconds += 1;
-            let hour = (now.wHour as usize).min(23);
-            self.today.hourly_seconds[hour] += 1;
-            if let Some((exe_path, name)) = get_foreground_app() {
-                if !cfg.is_ignored(&name, &exe_path) {
-                    fg_name_lower = name.to_lowercase();
-                    fg_name_opt = Some(name.clone());
-                    let entry = self.today.apps.entry(name.clone()).or_insert_with(|| AppEntry {
-                        exe_path: exe_path.clone(),
-                        name: name.clone(),
-                        seconds: 0,
-                        bg_audio_seconds: 0,
-                        opens: 0,
-                        breaks: 0,
-                        first_seen: now_str.clone(),
-                        last_seen: now_str.clone(),
-                    });
-                    entry.seconds += 1;
-                    entry.last_seen = now_str.clone();
+                    if !fg_playing_audio && !input_moved && idle_ms >= 2_000 {
+                        // Cap buffer safely at idle_minutes + 10s
+                        let cap = (cfg.idle_minutes.max(1) as usize) * 60 + 10;
+                        if self.pending_idle_log.len() < cap {
+                            self.pending_idle_log.push((name, hour));
+                        }
+                    }
                 }
             }
         }

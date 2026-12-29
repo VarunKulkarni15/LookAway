@@ -34,7 +34,7 @@ impl Default for Config {
             idle_pause: true,
             work_minutes: 20,
             rest_seconds: 20,
-            idle_minutes: 2,
+            idle_minutes: 3,
             ignored_apps: "flarial.launcher,lockapp,searchhost,startmenuexperiencehost,shellexperiencehost".to_string(),
             timer_remaining_secs: None,
             timer_saved_epoch: None,
