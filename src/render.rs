@@ -891,3 +891,215 @@ pub fn render_tray_icon_bgra() -> Vec<u8> {
     draw_rest_lid_mark(&mut pm, 1.0, 1.0, 30.0, false);
     to_bgra_with_opacity(&pm, 1.0)
 }
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum QuitHit {
+    Outside,
+    Card,
+    Cancel,
+    ConfirmQuit,
+}
+
+pub const QUIT_CARD_W: f32 = 388.0;
+pub const QUIT_CARD_H: f32 = 236.0;
+
+pub fn quit_card_rects(screen_w: f32, screen_h: f32) -> ([f32; 4], [f32; 4], [f32; 4]) {
+    let cx = (screen_w - QUIT_CARD_W) * 0.5;
+    let cy = (screen_h - QUIT_CARD_H) * 0.5;
+    let btn_y = cy + QUIT_CARD_H - 18.0 - 40.0;
+    let inner_x = cx + 18.0;
+    let inner_w = QUIT_CARD_W - 36.0;
+    let gap = 10.0;
+    let cancel_w = (inner_w - gap) * 0.46;
+    let quit_w = inner_w - gap - cancel_w;
+    (
+        [cx, cy, QUIT_CARD_W, QUIT_CARD_H],
+        [inner_x, btn_y, cancel_w, 40.0],
+        [inner_x + cancel_w + gap, btn_y, quit_w, 40.0],
+    )
+}
+
+pub fn quit_hit_test(lx: f32, ly: f32, screen_w: f32, screen_h: f32) -> QuitHit {
+    let (card, cancel, confirm) = quit_card_rects(screen_w, screen_h);
+    let inside = |r: [f32; 4]| lx >= r[0] && lx <= r[0] + r[2] && ly >= r[1] && ly <= r[1] + r[3];
+    if inside(confirm) {
+        QuitHit::ConfirmQuit
+    } else if inside(cancel) {
+        QuitHit::Cancel
+    } else if inside(card) {
+        QuitHit::Card
+    } else {
+        QuitHit::Outside
+    }
+}
+
+/// Renders the centered Cloud Porcelain quit confirmation card (sized just around its shadow).
+pub fn render_quit_card(fonts: &Fonts, hover: QuitHit, scale: f32) -> Pixmap {
+    let pad = 28.0_f32;
+    let lw = QUIT_CARD_W + pad * 2.0;
+    let lh = QUIT_CARD_H + pad * 2.0;
+    let pw = (lw * scale).round() as u32;
+    let ph = (lh * scale).round() as u32;
+    let mut pm = Pixmap::new(pw, ph).expect("quit pixmap");
+
+    // Soft layered drop shadow
+    draw_soft_shadow(&mut pm, pad, pad + 10.0, QUIT_CARD_W, QUIT_CARD_H, 26.0, scale, 18.0, (12, 18, 34), 0.28);
+    draw_soft_shadow(&mut pm, pad, pad + 3.0, QUIT_CARD_W, QUIT_CARD_H, 26.0, scale, 7.0, (12, 18, 34), 0.14);
+
+    // Outer porcelain bezel
+    let outer = rounded_rect_path(pad * scale, pad * scale, QUIT_CARD_W * scale, QUIT_CARD_H * scale, 26.0 * scale);
+    fill_linear(
+        &mut pm,
+        &outer,
+        (pad * scale, pad * scale),
+        (pad * scale, (pad + QUIT_CARD_H) * scale),
+        vec![
+            GradientStop::new(0.0, rgba(255, 255, 255, 255)),
+            GradientStop::new(1.0, rgba(240, 243, 248, 255)),
+        ],
+        None,
+    );
+    stroke_solid(&mut pm, &outer, rgba(17, 24, 39, 20), 1.0 * scale, None);
+
+    // Inner white panel
+    let ix = pad + 6.0;
+    let iy = pad + 6.0;
+    let iw = QUIT_CARD_W - 12.0;
+    let ih = QUIT_CARD_H - 12.0;
+    let inner = rounded_rect_path(ix * scale, iy * scale, iw * scale, ih * scale, 20.0 * scale);
+    let mut imask = Mask::new(pw, ph).expect("quit mask");
+    imask.fill_path(&inner, FillRule::Winding, true, Transform::identity());
+    fill_solid(&mut pm, &inner, rgba(255, 255, 255, 255), None);
+
+    // Subtle soft warm-amber + sky diffused wash at top
+    fill_radial(
+        &mut pm,
+        &inner,
+        ((ix + iw * 0.82) * scale, (iy + ih * 0.10) * scale),
+        iw * 0.65 * scale,
+        ih * 0.60 * scale,
+        rgba(255, 224, 198, 130),
+        rgba(255, 224, 198, 0),
+        Some(&imask),
+    );
+    fill_radial(
+        &mut pm,
+        &inner,
+        ((ix + iw * 0.18) * scale, (iy + ih * 0.12) * scale),
+        iw * 0.55 * scale,
+        ih * 0.55 * scale,
+        rgba(202, 224, 255, 110),
+        rgba(202, 224, 255, 0),
+        Some(&imask),
+    );
+    stroke_solid(&mut pm, &inner, rgba(226, 232, 242, 240), 1.0 * scale, None);
+
+    // Centered single-card Rest Lid logo mark
+    let logo_sz = 42.0_f32;
+    let logo_x = pad + (QUIT_CARD_W - logo_sz) * 0.5;
+    let logo_y = iy + 18.0;
+    draw_rest_lid_mark(&mut pm, logo_x * scale, logo_y * scale, logo_sz * scale, true);
+
+    // Heading
+    let title = "Quit Look Away?";
+    let tw = measure_text(&fonts.bold, title, 18.5 * scale, -0.45 * scale);
+    draw_text(
+        &mut pm,
+        &fonts.bold,
+        title,
+        (pad + QUIT_CARD_W * 0.5) * scale - tw * 0.5,
+        (logo_y + logo_sz + 26.0) * scale,
+        18.5 * scale,
+        -0.45 * scale,
+        rgba(19, 23, 34, 255),
+    );
+
+    // Two-line honest warning copy
+    let line1 = "Are you sure you want to quit? Screen time tracking,";
+    let line2 = "eye break reminders, and audio tracking will stop.";
+    let l1w = measure_text(&fonts.regular, line1, 11.4 * scale, -0.08 * scale);
+    let l2w = measure_text(&fonts.regular, line2, 11.4 * scale, -0.08 * scale);
+    draw_text(
+        &mut pm,
+        &fonts.regular,
+        line1,
+        (pad + QUIT_CARD_W * 0.5) * scale - l1w * 0.5,
+        (logo_y + logo_sz + 49.0) * scale,
+        11.4 * scale,
+        -0.08 * scale,
+        rgba(96, 106, 124, 255),
+    );
+    draw_text(
+        &mut pm,
+        &fonts.regular,
+        line2,
+        (pad + QUIT_CARD_W * 0.5) * scale - l2w * 0.5,
+        (logo_y + logo_sz + 65.5) * scale,
+        11.4 * scale,
+        -0.08 * scale,
+        rgba(96, 106, 124, 255),
+    );
+
+    // Buttons
+    let btn_y = pad + QUIT_CARD_H - 18.0 - 40.0;
+    let bx = pad + 18.0;
+    let bw_tot = QUIT_CARD_W - 36.0;
+    let gap = 10.0;
+    let cw = (bw_tot - gap) * 0.46;
+    let qw = bw_tot - gap - cw;
+
+    // Cancel button (soft porcelain)
+    let c_path = rounded_rect_path(bx * scale, btn_y * scale, cw * scale, 40.0 * scale, 12.5 * scale);
+    let c_bg = if hover == QuitHit::Cancel {
+        rgba(232, 237, 245, 255)
+    } else {
+        rgba(243, 246, 250, 255)
+    };
+    fill_solid(&mut pm, &c_path, c_bg, None);
+    stroke_solid(&mut pm, &c_path, rgba(17, 24, 39, 14), 0.9 * scale, None);
+    let clw = measure_text(&fonts.semibold, "Keep running", 11.8 * scale, -0.15 * scale);
+    draw_text(
+        &mut pm,
+        &fonts.semibold,
+        "Keep running",
+        (bx + cw * 0.5) * scale - clw * 0.5,
+        (btn_y + 24.0) * scale,
+        11.8 * scale,
+        -0.15 * scale,
+        rgba(26, 32, 48, 255),
+    );
+
+    // Quit app button (deep crimson-obsidian warning button)
+    let qx = bx + cw + gap;
+    draw_soft_shadow(&mut pm, qx, btn_y + 2.5, qw, 40.0, 12.5, scale, 4.5, (140, 30, 38), 0.24);
+    let q_path = rounded_rect_path(qx * scale, btn_y * scale, qw * scale, 40.0 * scale, 12.5 * scale);
+    let (qt, qb) = if hover == QuitHit::ConfirmQuit {
+        (rgba(218, 56, 62, 255), rgba(168, 30, 38, 255))
+    } else {
+        (rgba(198, 46, 52, 255), rgba(148, 24, 32, 255))
+    };
+    fill_linear(
+        &mut pm,
+        &q_path,
+        (qx * scale, btn_y * scale),
+        (qx * scale, (btn_y + 40.0) * scale),
+        vec![GradientStop::new(0.0, qt), GradientStop::new(1.0, qb)],
+        None,
+    );
+    let q_rim = rounded_rect_path((qx + 0.6) * scale, (btn_y + 0.6) * scale, (qw - 1.2) * scale, 38.8 * scale, 12.0 * scale);
+    stroke_solid(&mut pm, &q_rim, rgba(255, 255, 255, 52), 0.9 * scale, None);
+
+    let qlw = measure_text(&fonts.semibold, "Quit app", 11.8 * scale, -0.15 * scale);
+    draw_text(
+        &mut pm,
+        &fonts.semibold,
+        "Quit app",
+        (qx + qw * 0.5) * scale - qlw * 0.5,
+        (btn_y + 24.0) * scale,
+        11.8 * scale,
+        -0.15 * scale,
+        rgba(255, 255, 255, 255),
+    );
+
+    pm
+}

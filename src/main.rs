@@ -10,8 +10,8 @@ mod tracker;
 
 use config::{set_autostart, Config};
 use render::{
-    hit_test, render_card, render_tray_icon_bgra, to_bgra_with_opacity, Fonts, HitZone, UiState,
-    WIN_H, WIN_W,
+    hit_test, quit_hit_test, render_card, render_quit_card, render_tray_icon_bgra,
+    to_bgra_with_opacity, Fonts, HitZone, QuitHit, UiState, QUIT_CARD_H, QUIT_CARD_W, WIN_H, WIN_W,
 };
 use server::{start_server, ConfigJson, DashboardAction, SharedState, StatusSnapshot};
 use sound::play_soft_chime;
@@ -42,12 +42,13 @@ use windows_sys::Win32::UI::Shell::{
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreateIconIndirect, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyIcon,
-    DestroyMenu, DestroyWindow, DispatchMessageW, GetCursorPos, GetMessageW, KillTimer,
-    LoadCursorW, PostQuitMessage, RegisterClassW, SetCursor, SetForegroundWindow, SetTimer,
-    SetWindowPos, ShowWindow, TrackPopupMenu, TranslateMessage, UpdateLayeredWindow, CS_HREDRAW,
-    CS_VREDRAW, HICON, HWND_TOPMOST, ICONINFO, IDC_ARROW, IDC_HAND, MF_CHECKED, MF_GRAYED,
-    MF_SEPARATOR, MF_STRING, MF_UNCHECKED, MSG, SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_HIDE,
-    SW_SHOWNOACTIVATE, TPM_BOTTOMALIGN, TPM_LEFTALIGN, ULW_ALPHA, WM_APP, WM_DESTROY,
+    DestroyMenu, DestroyWindow, DispatchMessageW, GetCursorPos, GetMessageW, GetSystemMetrics,
+    KillTimer, LoadCursorW, PostQuitMessage, RegisterClassW, SetCursor, SetForegroundWindow,
+    SetLayeredWindowAttributes, SetTimer, SetWindowPos, ShowWindow, TrackPopupMenu,
+    TranslateMessage, UpdateLayeredWindow, CS_HREDRAW, CS_VREDRAW, HICON, HWND_TOPMOST, ICONINFO,
+    IDC_ARROW, IDC_HAND, LWA_ALPHA, MF_CHECKED, MF_GRAYED, MF_SEPARATOR, MF_STRING, MF_UNCHECKED,
+    MSG, SM_CXSCREEN, SM_CYSCREEN, SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_HIDE, SW_SHOW,
+    SW_SHOWNOACTIVATE, TPM_BOTTOMALIGN, TPM_LEFTALIGN, ULW_ALPHA, WM_APP, WM_DESTROY, WM_KEYDOWN,
     WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_RBUTTONUP, WM_TIMER, WNDCLASSW, WS_EX_LAYERED,
     WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
@@ -99,6 +100,10 @@ struct AppState {
     port: u16,
     tray_icon: HICON,
     tray_added: bool,
+    quit_dim_hwnd: HWND,
+    quit_card_hwnd: HWND,
+    quit_hover: QuitHit,
+    quit_visible: bool,
 }
 
 impl AppState {
@@ -537,16 +542,189 @@ fn show_tray_menu(state: &AppState) {
                             CMD_TOGGLE_SOUND => apply_action(st, DashboardAction::ToggleSound),
                             CMD_TOGGLE_IDLE => apply_action(st, DashboardAction::ToggleIdle),
                             CMD_TOGGLE_AUTOSTART => apply_action(st, DashboardAction::ToggleAutostart),
-                            CMD_QUIT => {
-                                st.tracker.save_now();
-                                DestroyWindow(st.hwnd);
-                            }
+                            CMD_QUIT => show_quit_overlay(st),
                             _ => {}
                         }
                     }
                 }
             });
         }
+    }
+}
+
+fn push_quit_frame(state: &AppState) {
+    let pm = render_quit_card(&state.fonts, state.quit_hover, state.scale);
+    let bgra = to_bgra_with_opacity(&pm, 1.0);
+    let w = pm.width() as i32;
+    let h = pm.height() as i32;
+
+    unsafe {
+        let sw = GetSystemMetrics(SM_CXSCREEN);
+        let sh = GetSystemMetrics(SM_CYSCREEN);
+        let dst_pos = POINT {
+            x: (sw - w) / 2,
+            y: (sh - h) / 2,
+        };
+        let screen_dc = GetDC(std::ptr::null_mut());
+        let mem_dc = CreateCompatibleDC(screen_dc);
+        let bmi = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: w,
+                biHeight: -h,
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB,
+                biSizeImage: 0,
+                biXPelsPerMeter: 0,
+                biYPelsPerMeter: 0,
+                biClrUsed: 0,
+                biClrImportant: 0,
+            },
+            bmiColors: [std::mem::zeroed()],
+        };
+        let mut bits: *mut core::ffi::c_void = std::ptr::null_mut();
+        let hbm =
+            CreateDIBSection(screen_dc, &bmi, DIB_RGB_COLORS, &mut bits, std::ptr::null_mut(), 0);
+        if !hbm.is_null() && !bits.is_null() {
+            std::ptr::copy_nonoverlapping(bgra.as_ptr(), bits as *mut u8, bgra.len());
+            let old = SelectObject(mem_dc, hbm);
+            let size = SIZE { cx: w, cy: h };
+            let src_pos = POINT { x: 0, y: 0 };
+            let blend = BLENDFUNCTION {
+                BlendOp: AC_SRC_OVER as u8,
+                BlendFlags: 0,
+                SourceConstantAlpha: 255,
+                AlphaFormat: AC_SRC_ALPHA as u8,
+            };
+            UpdateLayeredWindow(
+                state.quit_card_hwnd,
+                screen_dc,
+                &dst_pos,
+                &size,
+                mem_dc,
+                &src_pos,
+                0 as COLORREF,
+                &blend,
+                ULW_ALPHA,
+            );
+            SelectObject(mem_dc, old);
+            DeleteObject(hbm);
+        }
+        DeleteDC(mem_dc);
+        ReleaseDC(std::ptr::null_mut(), screen_dc);
+    }
+}
+
+fn show_quit_overlay(state: &mut AppState) {
+    state.quit_visible = true;
+    state.quit_hover = QuitHit::Card;
+    push_quit_frame(state);
+    unsafe {
+        let sw = GetSystemMetrics(SM_CXSCREEN);
+        let sh = GetSystemMetrics(SM_CYSCREEN);
+        SetWindowPos(state.quit_dim_hwnd, HWND_TOPMOST, 0, 0, sw, sh, SWP_SHOWWINDOW);
+        ShowWindow(state.quit_dim_hwnd, SW_SHOW);
+        ShowWindow(state.quit_card_hwnd, SW_SHOW);
+        SetForegroundWindow(state.quit_card_hwnd);
+    }
+}
+
+fn hide_quit_overlay(state: &mut AppState) {
+    state.quit_visible = false;
+    state.quit_hover = QuitHit::Card;
+    unsafe {
+        ShowWindow(state.quit_card_hwnd, SW_HIDE);
+        ShowWindow(state.quit_dim_hwnd, SW_HIDE);
+    }
+}
+
+unsafe extern "system" fn quit_dim_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    match msg {
+        WM_LBUTTONDOWN | WM_RBUTTONUP => {
+            APP.with(|cell| {
+                if let Ok(mut opt) = cell.try_borrow_mut() {
+                    if let Some(st) = opt.as_mut() {
+                        hide_quit_overlay(st);
+                    }
+                }
+            });
+            0
+        }
+        WM_KEYDOWN if wparam == 27 => {
+            // Escape cancels
+            APP.with(|cell| {
+                if let Ok(mut opt) = cell.try_borrow_mut() {
+                    if let Some(st) = opt.as_mut() {
+                        hide_quit_overlay(st);
+                    }
+                }
+            });
+            0
+        }
+        _ => DefWindowProcW(hwnd, msg, wparam, lparam),
+    }
+}
+
+unsafe extern "system" fn quit_card_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    let qpad = 28.0_f32;
+    let lw = QUIT_CARD_W + qpad * 2.0;
+    let lh = QUIT_CARD_H + qpad * 2.0;
+    match msg {
+        WM_KEYDOWN if wparam == 27 => {
+            APP.with(|cell| {
+                if let Ok(mut opt) = cell.try_borrow_mut() {
+                    if let Some(st) = opt.as_mut() {
+                        hide_quit_overlay(st);
+                    }
+                }
+            });
+            0
+        }
+        WM_MOUSEMOVE => {
+            let x = (lparam & 0xFFFF) as i16 as f32;
+            let y = ((lparam >> 16) & 0xFFFF) as i16 as f32;
+            APP.with(|cell| {
+                if let Ok(mut opt) = cell.try_borrow_mut() {
+                    if let Some(st) = opt.as_mut() {
+                        let hit = quit_hit_test(x / st.scale, y / st.scale, lw, lh);
+                        if hit != st.quit_hover {
+                            st.quit_hover = hit;
+                            push_quit_frame(st);
+                        }
+                        let cur = match hit {
+                            QuitHit::Cancel | QuitHit::ConfirmQuit => IDC_HAND,
+                            _ => IDC_ARROW,
+                        };
+                        SetCursor(LoadCursorW(std::ptr::null_mut(), cur));
+                    }
+                }
+            });
+            0
+        }
+        WM_LBUTTONDOWN => {
+            let x = (lparam & 0xFFFF) as i16 as f32;
+            let y = ((lparam >> 16) & 0xFFFF) as i16 as f32;
+            APP.with(|cell| {
+                if let Ok(mut opt) = cell.try_borrow_mut() {
+                    if let Some(st) = opt.as_mut() {
+                        match quit_hit_test(x / st.scale, y / st.scale, lw, lh) {
+                            QuitHit::Cancel | QuitHit::Outside => hide_quit_overlay(st),
+                            QuitHit::ConfirmQuit => {
+                                hide_quit_overlay(st);
+                                st.tracker.save_now();
+                                DestroyWindow(st.quit_card_hwnd);
+                                DestroyWindow(st.quit_dim_hwnd);
+                                DestroyWindow(st.hwnd);
+                            }
+                            QuitHit::Card => {}
+                        }
+                    }
+                }
+            });
+            0
+        }
+        _ => DefWindowProcW(hwnd, msg, wparam, lparam),
     }
 }
 
@@ -774,7 +952,7 @@ fn main() {
     if args.iter().any(|a| a == "--preview") {
         let fonts = Fonts::load_system();
         let pm_a = render_card(&fonts, UiState::WaitingForClick, HitZone::None, 20, 2.0);
-        save_pixmap_png(&pm_a, "mockups/rust_overlay_state_a.png");
+        save_pixmap_png(&pm_a, "../look-away-drafts/rust_overlay_state_a.png");
         let pm_b = render_card(
             &fonts,
             UiState::Resting {
@@ -785,7 +963,9 @@ fn main() {
             20,
             2.0,
         );
-        save_pixmap_png(&pm_b, "mockups/rust_overlay_state_b.png");
+        save_pixmap_png(&pm_b, "../look-away-drafts/rust_overlay_state_b.png");
+        let pm_quit = render_quit_card(&fonts, QuitHit::Card, 2.0);
+        save_pixmap_png(&pm_quit, "../look-away-drafts/quit_preview.png");
         return;
     }
 
@@ -878,6 +1058,71 @@ fn main() {
         nid.szTip[..len].copy_from_slice(&tip[..len]);
         let tray_added = Shell_NotifyIconW(NIM_ADD, &nid) != 0;
 
+        // Fullscreen dimmed backdrop + centered Cloud Porcelain quit confirmation card
+        let dim_cls = to_wide("LookAwayQuitDim");
+        let wc_dim = WNDCLASSW {
+            style: CS_HREDRAW | CS_VREDRAW,
+            lpfnWndProc: Some(quit_dim_proc),
+            cbClsExtra: 0,
+            cbWndExtra: 0,
+            hInstance: hinst,
+            hIcon: std::ptr::null_mut(),
+            hCursor: LoadCursorW(std::ptr::null_mut(), IDC_ARROW),
+            hbrBackground: windows_sys::Win32::Graphics::Gdi::CreateSolidBrush(0x001E1610),
+            lpszMenuName: std::ptr::null(),
+            lpszClassName: dim_cls.as_ptr(),
+        };
+        RegisterClassW(&wc_dim);
+        let sw = GetSystemMetrics(SM_CXSCREEN);
+        let sh = GetSystemMetrics(SM_CYSCREEN);
+        let quit_dim_hwnd = CreateWindowExW(
+            WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
+            dim_cls.as_ptr(),
+            to_wide("Quit Look Away").as_ptr(),
+            WS_POPUP,
+            0,
+            0,
+            sw,
+            sh,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            hinst,
+            std::ptr::null(),
+        );
+        SetLayeredWindowAttributes(quit_dim_hwnd, 0, 128, LWA_ALPHA);
+
+        let qcard_cls = to_wide("LookAwayQuitCard");
+        let wc_qc = WNDCLASSW {
+            style: CS_HREDRAW | CS_VREDRAW,
+            lpfnWndProc: Some(quit_card_proc),
+            cbClsExtra: 0,
+            cbWndExtra: 0,
+            hInstance: hinst,
+            hIcon: std::ptr::null_mut(),
+            hCursor: LoadCursorW(std::ptr::null_mut(), IDC_ARROW),
+            hbrBackground: std::ptr::null_mut(),
+            lpszMenuName: std::ptr::null(),
+            lpszClassName: qcard_cls.as_ptr(),
+        };
+        RegisterClassW(&wc_qc);
+        let qpad = 28.0_f32;
+        let qw = ((QUIT_CARD_W + qpad * 2.0) * scale).round() as i32;
+        let qh = ((QUIT_CARD_H + qpad * 2.0) * scale).round() as i32;
+        let quit_card_hwnd = CreateWindowExW(
+            WS_EX_LAYERED | WS_EX_TOPMOST | WS_EX_TOOLWINDOW,
+            qcard_cls.as_ptr(),
+            to_wide("Quit Look Away").as_ptr(),
+            WS_POPUP,
+            (sw - qw) / 2,
+            (sh - qh) / 2,
+            qw,
+            qh,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            hinst,
+            std::ptr::null(),
+        );
+
         let fonts = Fonts::load_system();
         let mut app_state = AppState {
             hwnd,
@@ -905,6 +1150,10 @@ fn main() {
             port,
             tray_icon,
             tray_added,
+            quit_dim_hwnd,
+            quit_card_hwnd,
+            quit_hover: QuitHit::Card,
+            quit_visible: false,
         };
 
         if show_now {
