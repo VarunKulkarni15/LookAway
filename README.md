@@ -1,26 +1,24 @@
 # Look Away
 
-A lightweight, native Windows **20-20-20 Eye Rule & Digital Wellbeing** desktop app built in **Rust** (`~1 MB` standalone binary, minimal RAM/CPU overhead while gaming).
+A small Windows 20-20-20 eye break reminder and screen time tracker written in Rust.
 
-## Features
-- **Top-Left Cloud Porcelain Overlay** — Compact, non-blocking, always-on-top break reminder rendered with `tiny-skia` + `UpdateLayeredWindow`. Uses `WS_EX_NOACTIVATE` and `WM_MOUSEACTIVATE => MA_NOACTIVATE` so it never steals focus or hijacks controls from fullscreen/borderless games like Minecraft Bedrock (Flarial Client).
-  - Stays on screen until you click **Start break** (or **5m later** to snooze).
-  - Counts down smoothly with a live progress bar, plays a gentle synthesized chime when finished, fades out, and resets the timer.
-- **Smart Local Screen-Time Tracking**
-  - Counts **focused + active** usage only (`GetForegroundWindow` + `GetLastInputInfo`).
-  - Tracks **Spotify / media players outputting sound in the background** separately as **Background Audio** (via Windows Core Audio `IAudioSessionManager2` + `IAudioMeterInformation`), never inflating screen time.
-  - Ignores background launchers (`flarial.launcher`, etc. — customizable in **Settings**).
-  - Records daily **first mouse used**, **first app opened**, **desktop opens / wake sessions**, **hourly timeline**, and **per-app eye breaks**.
-  - Stored locally in `%APPDATA%\LookAway202020\logs\YYYY-MM-DD.json`.
-- **High-Resolution Native Icons** — Extracts `256×256` jumbo Windows shell icons (`SHIL_JUMBO`) with clean rounded monogram fallbacks when unavailable.
-- **Desktop Wellbeing Dashboard** — Four live views (*Overview*, *Apps & Usage* with clickable weekly drill-down, *Weekly Trends* with smart `TODAY` / `N-DAY AVERAGE` / `7-DAY AVERAGE` scaling, and *Settings*).
-- **Auto-Start & System Tray** — Starts silently on boot (`--silent`) via `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` with a matching **Rest Lid** tray icon.
+## What it does
+- Shows a small always-on-top card in the top-left corner after 20 minutes of active use. It stays there until you click it, then counts down 20 seconds and closes with a soft chime.
+- Uses `WS_EX_NOACTIVATE` and `WM_MOUSEACTIVATE` so it does not steal focus or controls from games like Minecraft Bedrock (Flarial Client).
+- Tracks foreground app time only when there is recent mouse or keyboard input. Background tabs and ignored launchers (like `flarial.launcher`) are not counted as screen time.
+- Detects background audio sessions (Spotify, media players) separately via Windows Core Audio so listening time does not inflate screen time.
+- Pulls native high-res Windows app icons (`SHIL_JUMBO`) with simple letter fallbacks when an app has no icon.
+- Saves daily logs locally in `%APPDATA%\LookAway202020\logs\YYYY-MM-DD.json` and auto-starts silently on login.
 
-## Build & Run
+## Build
 ```powershell
 cargo build --release
 ```
-- Run normally (opens dashboard + background tracker): `.\target\release\look-away.exe`
-- Run silently (background tray + overlay only): `.\target\release\look-away.exe --silent`
-- Show overlay immediately for testing: `.\target\release\look-away.exe --show-now`
-- Render overlay preview PNGs: `.\target\release\look-away.exe --preview`
+
+## Run
+```powershell
+.\target\release\look-away.exe            # open dashboard + start tracking
+.\target\release\look-away.exe --silent   # background tray and overlay only
+.\target\release\look-away.exe --show-now # show the break card right away
+.\target\release\look-away.exe --preview  # render overlay state PNGs
+```
