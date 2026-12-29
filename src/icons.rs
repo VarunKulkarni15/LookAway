@@ -8,6 +8,7 @@ use windows_sys::Win32::Graphics::Gdi::{
     BITMAPINFO, BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS,
 };
 use windows_sys::Win32::Storage::FileSystem::FILE_ATTRIBUTE_NORMAL;
+use windows_sys::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
 use windows_sys::Win32::UI::Controls::{ImageList_GetIcon, ILD_TRANSPARENT};
 use windows_sys::Win32::UI::Shell::{
     SHGetFileInfoW, SHGetImageList, SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON, SHGFI_SYSICONINDEX,
@@ -50,6 +51,7 @@ pub fn get_exe_icon_png(exe_path: &str) -> Option<Vec<u8>> {
 
 fn extract_high_res_icon(exe_path: &str) -> Option<Vec<u8>> {
     unsafe {
+        let _ = CoInitializeEx(std::ptr::null(), COINIT_APARTMENTTHREADED as u32);
         let wide = to_wide(exe_path);
 
         // Try SHIL_JUMBO (256x256) then SHIL_EXTRALARGE (48x48)
