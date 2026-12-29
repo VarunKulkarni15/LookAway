@@ -8,7 +8,7 @@ mod server;
 mod sound;
 mod tracker;
 
-use config::{set_autostart, Config};
+use config::{ensure_start_menu_shortcut, set_autostart, Config};
 use render::{
     hit_test, quit_hit_test, render_card, render_quit_card, render_tray_icon_bgra,
     to_bgra_with_opacity, Fonts, HitZone, QuitHit, UiState, QUIT_CARD_H, QUIT_CARD_W, WIN_H, WIN_W,
@@ -43,14 +43,15 @@ use windows_sys::Win32::UI::Shell::{
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     AppendMenuW, CreateIconIndirect, CreatePopupMenu, CreateWindowExW, DefWindowProcW, DestroyIcon,
     DestroyMenu, DestroyWindow, DispatchMessageW, GetCursorPos, GetMessageW, GetSystemMetrics,
-    KillTimer, LoadCursorW, PostQuitMessage, RegisterClassW, SetCursor, SetForegroundWindow,
-    SetLayeredWindowAttributes, SetTimer, SetWindowPos, ShowWindow, TrackPopupMenu,
-    TranslateMessage, UpdateLayeredWindow, CS_HREDRAW, CS_VREDRAW, HICON, HWND_TOPMOST, ICONINFO,
-    IDC_ARROW, IDC_HAND, LWA_ALPHA, MF_CHECKED, MF_GRAYED, MF_SEPARATOR, MF_STRING, MF_UNCHECKED,
-    MSG, SM_CXSCREEN, SM_CYSCREEN, SWP_NOACTIVATE, SWP_SHOWWINDOW, SW_HIDE, SW_SHOW,
-    SW_SHOWNOACTIVATE, TPM_BOTTOMALIGN, TPM_LEFTALIGN, ULW_ALPHA, WM_APP, WM_DESTROY, WM_KEYDOWN,
-    WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_RBUTTONUP, WM_TIMER, WNDCLASSW, WS_EX_LAYERED,
-    WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+    KillTimer, LoadCursorW, PostMessageW, PostQuitMessage, RegisterClassW, RegisterWindowMessageW,
+    SetCursor, SetForegroundWindow, SetLayeredWindowAttributes, SetTimer, SetWindowPos, ShowWindow,
+    TrackPopupMenu, TranslateMessage, UpdateLayeredWindow, CS_HREDRAW, CS_VREDRAW, HICON,
+    HWND_BROADCAST, HWND_TOPMOST, ICONINFO, IDC_ARROW, IDC_HAND, LWA_ALPHA, MF_CHECKED, MF_GRAYED,
+    MF_SEPARATOR, MF_STRING, MF_UNCHECKED, MSG, SM_CXSCREEN, SM_CYSCREEN, SWP_NOACTIVATE,
+    SWP_SHOWWINDOW, SW_HIDE, SW_SHOW, SW_SHOWNOACTIVATE, TPM_BOTTOMALIGN, TPM_LEFTALIGN, ULW_ALPHA,
+    WM_APP, WM_DESTROY, WM_KEYDOWN, WM_LBUTTONDOWN, WM_LBUTTONUP, WM_MOUSEMOVE, WM_RBUTTONUP,
+    WM_TIMER, WNDCLASSW, WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST,
+    WS_POPUP,
 };
 
 const SNOOZE_DURATION: Duration = Duration::from_secs(5 * 60);
@@ -114,6 +115,8 @@ impl AppState {
         Duration::from_secs(self.config.rest_seconds.max(5) as u64)
     }
 }
+
+static SHOW_DASH_MSG: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 thread_local! {
     static APP: RefCell<Option<AppState>> = const { RefCell::new(None) };
@@ -937,7 +940,22 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wparam: WPARAM, lparam:
             PostQuitMessage(0);
             0
         }
-        _ => DefWindowProcW(hwnd, msg, wparam, lparam),
+        _ => {
+            let show_msg = SHOW_DASH_MSG.load(std::sync::atomic::Ordering::Relaxed);
+            if show_msg != 0 && msg == show_msg {
+                APP.with(|cell| {
+                    if let Ok(mut opt) = cell.try_borrow_mut() {
+                        if let Some(st) = opt.as_mut() {
+                            st.tracker.record_dashboard_open();
+                            sync_shared(st);
+                            open_dashboard_window(st.port);
+                        }
+                    }
+                });
+                return 0;
+            }
+            DefWindowProcW(hwnd, msg, wparam, lparam)
+        }
     }
 }
 
@@ -975,13 +993,22 @@ fn main() {
     unsafe {
         SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2);
 
+        let show_msg_name = to_wide("LookAway202020_ShowDashboard");
+        let show_msg = RegisterWindowMessageW(show_msg_name.as_ptr());
+        SHOW_DASH_MSG.store(show_msg, std::sync::atomic::Ordering::Relaxed);
+
         let mutex_name = to_wide("Global\\LookAway202020_SingleInstance");
         let _mutex = CreateMutexW(std::ptr::null(), 1, mutex_name.as_ptr());
         if windows_sys::Win32::Foundation::GetLastError() == 183 {
+            // Already running: if user clicked the app manually, open its dashboard.
+            if !silent_boot && show_msg != 0 {
+                PostMessageW(HWND_BROADCAST, show_msg, 0, 0);
+            }
             return;
         }
 
         let (cfg, first_run) = Config::load();
+        ensure_start_menu_shortcut();
         if first_run {
             let _ = set_autostart(cfg.auto_start);
             cfg.save();
