@@ -1,0 +1,1118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Look Away</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='64' y2='64'%3E%3Cstop stop-color='%23DCEEFF'/%3E%3Cstop offset='1' stop-color='%23B8D8FF'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='19' fill='url(%23g)'/%3E%3Cpath d='M12 27C16 36 22 36 26 27' stroke='%23131722' stroke-width='5.5' stroke-linecap='round' fill='none'/%3E%3Cpath d='M38 27C42 36 48 36 52 27' stroke='%23131722' stroke-width='5.5' stroke-linecap='round' fill='none'/%3E%3Crect x='22' y='43' width='20' height='6' rx='3' fill='%232A72E8'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --ink: #131722;
+    --ink-2: #1E2433;
+    --muted: #6C7689;
+    --muted-2: #8E97A9;
+    --mint-bg: rgba(206, 240, 222, 0.92);
+    --mint-fg: #1E8A55;
+    --blue-bg: rgba(214, 229, 255, 0.92);
+    --blue-fg: #2457B8;
+    --amber-bg: rgba(255, 236, 204, 0.92);
+    --amber-fg: #9A6008;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    height: 100%;
+    font-family: 'Segoe UI Variable Display', 'Segoe UI Variable Text', 'Inter', -apple-system, 'Segoe UI', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    color: var(--ink);
+    background:
+      radial-gradient(ellipse 75% 45% at 15% 0%, rgba(196, 224, 255, 0.45), transparent 65%),
+      radial-gradient(ellipse 65% 40% at 88% 4%, rgba(214, 236, 255, 0.38), transparent 60%),
+      linear-gradient(180deg, #F5F7FB 0%, #ECEFF5 100%);
+  }
+  .tabular { font-variant-numeric: tabular-nums; }
+
+  .frame {
+    min-height: 100vh;
+    padding: 16px 20px;
+    display: flex;
+  }
+  /* Apple HIG / SwiftUI motion tokens: .smooth (critically damped) & .snappy (tactile) */
+  :root {
+    --smooth: cubic-bezier(0.32, 0.72, 0, 1);
+    --snappy: cubic-bezier(0.2, 0, 0, 1);
+    --ease: var(--smooth);
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes shellEnter {
+    from { opacity: 0; transform: scale(0.992); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  @keyframes calmBreathe {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.48; }
+  }
+  @keyframes modalPop {
+    from { opacity: 0; transform: translateY(10px) scale(0.975); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  /* Apple HIG / SwiftUI motion tokens: .smooth (critically damped) & .snappy (tactile) */
+  :root {
+    --smooth: cubic-bezier(0.32, 0.72, 0, 1);
+    --snappy: cubic-bezier(0.2, 0, 0, 1);
+    --ease: var(--smooth);
+  }
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes shellEnter {
+    from { opacity: 0; transform: scale(0.992); }
+    to { opacity: 1; transform: scale(1); }
+  }
+  @keyframes calmBreathe {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.48; }
+  }
+  @keyframes modalPop {
+    from { opacity: 0; transform: translateY(10px) scale(0.975); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  .app-shell {
+    flex: 1;
+    max-width: 1240px;
+    margin: 0 auto;
+    border-radius: 26px;
+    padding: 6px;
+    background: linear-gradient(180deg, #FFFFFF 0%, #F1F3F8 100%);
+    box-shadow:
+      0 26px 54px -24px rgba(34, 54, 96, 0.16),
+      0 8px 20px -10px rgba(20, 30, 55, 0.08),
+      inset 0 0 0 1px rgba(255,255,255,0.96),
+      0 0 0 1px rgba(17, 24, 39, 0.05);
+    display: flex;
+    animation: shellEnter 0.5s var(--ease) both;
+  }
+  .app-inner {
+    flex: 1;
+    border-radius: 21px;
+    background:
+      radial-gradient(ellipse 60% 50% at 85% 12%, rgba(206, 232, 255, 0.30), transparent 65%),
+      linear-gradient(180deg, #FAFBFD 0%, #F5F7FB 100%);
+    box-shadow: inset 0 0 0 1px rgba(230, 235, 244, 0.92);
+    display: grid;
+    grid-template-columns: 212px 1fr;
+    overflow: hidden;
+  }
+  @media (max-width: 860px) {
+    .app-inner { grid-template-columns: 1fr; }
+    .sidebar { border-right: none; border-bottom: 1px solid rgba(17,24,39,0.06); }
+  }
+
+  /* Sidebar */
+  .sidebar {
+    padding: 20px 14px;
+    border-right: 1px solid rgba(17, 24, 39, 0.055);
+    background: linear-gradient(180deg, rgba(255,255,255,0.75), rgba(246,248,252,0.58));
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+  .brand { display: flex; align-items: center; gap: 11px; padding: 0 4px; }
+  .logo-tile {
+    width: 38px; height: 38px; border-radius: 12px;
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(145deg, #DCEEFF 0%, #B8D8FF 100%);
+    box-shadow: 0 6px 14px -6px rgba(42, 114, 232, 0.38), inset 0 1px 0 rgba(255,255,255,0.92);
+    flex-shrink: 0;
+  }
+  .brand .t { font-size: 15px; font-weight: 700; letter-spacing: -0.025em; }
+  .brand .s { font-size: 10.5px; color: var(--muted-2); }
+
+  .nav { display: flex; flex-direction: column; gap: 4px; }
+  .nav-btn {
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    display: flex; align-items: center; gap: 10px;
+    padding: 9px 12px;
+    border-radius: 12px;
+    font-size: 12.8px;
+    font-weight: 500;
+    color: #5C677A;
+    cursor: pointer;
+    text-align: left;
+    transition: background .18s var(--ease), color .18s var(--ease), transform .16s var(--ease), box-shadow .22s var(--ease);
+  }
+  .nav-btn:hover { background: rgba(255,255,255,0.75); color: var(--ink); transform: translateX(2px); }
+  .nav-btn:active { transform: scale(0.97); }
+  .nav-btn.active {
+    background: #FFFFFF;
+    color: var(--ink);
+    font-weight: 600;
+    box-shadow: 0 4px 12px -4px rgba(34, 54, 96, 0.10), 0 0 0 1px rgba(17,24,39,0.045);
+  }
+
+  .side-timer {
+    margin-top: auto;
+    border-radius: 17px;
+    padding: 13px;
+    background:
+      radial-gradient(ellipse 90% 90% at 80% 10%, rgba(162, 198, 255, 0.56), transparent 68%),
+      #FFFFFF;
+    box-shadow: inset 0 0 0 1px rgba(226, 233, 246, 0.92), 0 6px 14px -8px rgba(42,62,108,0.12);
+  }
+  .side-timer .k { font-size: 9.8px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #5F7091; }
+  .side-timer .v { font-size: 24px; font-weight: 700; letter-spacing: -0.035em; margin: 0; color: var(--ink); line-height: 1.05; }
+  .side-actions { display: flex; flex-direction: column; gap: 6px; }
+  .btn {
+    border: none;
+    height: 34px; border-radius: 11px;
+    font-family: inherit;
+    font-size: 11.5px; font-weight: 600;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 6px;
+    background: #F3F6FB; color: var(--ink-2);
+    box-shadow: 0 0 0 1px rgba(17,24,39,0.045);
+    transition: transform .16s var(--snappy), filter .16s var(--snappy), background .16s var(--snappy);
+  }
+  .btn:hover { background: #E9EEF7; }
+  .btn:active { transform: scale(0.98); }
+  .btn.primary {
+    background: linear-gradient(180deg, #2B313F 0%, #141821 100%);
+    color: #FFFFFF;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.22), 0 6px 14px -5px rgba(17,24,39,0.34);
+  }
+  .btn.primary:hover { filter: brightness(1.09); }
+  .side-mini-row { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+
+  /* Main Area */
+  .main {
+    padding: 22px 26px 26px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    overflow-y: auto;
+  }
+  .topbar {
+    display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+  }
+  .topbar h1 { font-size: 21px; font-weight: 700; letter-spacing: -0.03em; }
+  .topbar .sub { font-size: 12px; color: var(--muted-2); margin-top: 2px; }
+  .top-controls { display: flex; align-items: center; gap: 8px; }
+
+  .date-nav {
+    display: flex; align-items: center; gap: 4px;
+    padding: 4px; border-radius: 14px;
+    background: #FFFFFF;
+    box-shadow: 0 3px 10px -4px rgba(20,30,55,0.08), 0 0 0 1px rgba(17,24,39,0.05);
+  }
+  .d-btn {
+    border: none; background: transparent;
+    width: 26px; height: 26px; border-radius: 8px;
+    cursor: pointer; color: var(--ink-2);
+    display: flex; align-items: center; justify-content: center;
+  }
+  .d-btn:hover { background: #F2F5FA; }
+  .d-btn:disabled { opacity: 0.32; cursor: not-allowed; }
+  .d-input {
+    border: none; background: transparent; font-family: inherit;
+    font-size: 12px; font-weight: 600; color: var(--ink);
+    padding: 0 6px; cursor: pointer; outline: none;
+  }
+
+  .chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 6px 12px; border-radius: 14px;
+    font-size: 11px; font-weight: 600;
+  }
+  .brand:hover .lid-arcs { opacity: 0.72; transition: opacity 0.2s var(--snappy); }
+  .side-ring-row {
+    display: flex; align-items: center; gap: 11px; margin: 4px 0 11px;
+  }
+  .ring-wrap { width: 44px; height: 44px; position: relative; flex-shrink: 0; }
+  .ring-wrap svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring-wrap.spinning .ring-prog { animation: calmBreathe 2.4s ease-in-out infinite; }
+  .ring-prog { transition: stroke-dashoffset 0.55s var(--smooth), stroke 0.28s var(--snappy); }
+  .side-timer .sub-t { font-size: 10px; color: #6E7E9B; margin-top: 2px; }
+  .brand:hover .lid-arcs { opacity: 0.72; transition: opacity 0.2s var(--snappy); }
+  .side-ring-row {
+    display: flex; align-items: center; gap: 11px; margin: 4px 0 11px;
+  }
+  .ring-wrap { width: 44px; height: 44px; position: relative; flex-shrink: 0; }
+  .ring-wrap svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring-wrap.spinning .ring-prog { animation: calmBreathe 2.4s ease-in-out infinite; }
+  .ring-prog { transition: stroke-dashoffset 0.55s var(--smooth), stroke 0.28s var(--snappy); }
+  .side-timer .sub-t { font-size: 10px; color: #6E7E9B; margin-top: 2px; }
+  .chip .dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .chip.mint .dot, .chip.blue .dot { animation: calmBreathe 2.8s ease-in-out infinite; }
+  .chip.mint .dot, .chip.blue .dot { animation: calmBreathe 2.8s ease-in-out infinite; }
+  .chip.mint { background: var(--mint-bg); color: var(--mint-fg); }
+  .chip.blue { background: var(--blue-bg); color: var(--blue-fg); }
+  .chip.amber { background: var(--amber-bg); color: var(--amber-fg); }
+
+  /* Reusable Porcelain Card */
+  .card {
+    border-radius: 20px;
+    background: #FFFFFF;
+    padding: 18px 20px;
+    box-shadow: 0 12px 26px -16px rgba(42, 62, 108, 0.14), inset 0 0 0 1px rgba(232, 237, 246, 0.92);
+  }
+  .card.mesh {
+    background:
+      radial-gradient(ellipse 65% 85% at 88% 12%, rgba(162, 198, 255, 0.50) 0%, transparent 62%),
+      radial-gradient(ellipse 55% 75% at 16% 6%, rgba(206, 236, 255, 0.38) 0%, transparent 60%),
+      linear-gradient(180deg, #F6F9FE 0%, #FFFFFF 100%);
+  }
+  .kicker { font-size: 10.5px; font-weight: 700; letter-spacing: 0.07em; text-transform: uppercase; color: #7C889F; }
+  .big-val { font-size: 42px; font-weight: 700; letter-spacing: -0.045em; line-height: 1.04; color: var(--ink); margin-top: 4px; }
+  .big-val small { font-size: 22px; font-weight: 600; color: #9CB2CF; margin-left: 2px; letter-spacing: -0.02em; }
+
+  .sec-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; gap: 10px; }
+  .sec-head h2 { font-size: 14px; font-weight: 700; letter-spacing: -0.02em; }
+  .sec-head span { font-size: 11px; color: var(--muted-2); }
+
+  /* Views with staggered card entrance */
+  .view { display: none; flex-direction: column; gap: 16px; }
+  .view.active { display: flex; }
+  .view.active > * { animation: fadeUp 0.42s var(--ease) both; }
+  .view.active > *:nth-child(2) { animation-delay: 55ms; }
+  .view.active > *:nth-child(3) { animation-delay: 110ms; }
+  .view.active > *:nth-child(4) { animation-delay: 165ms; }
+
+  /* Week Bar Chart (desktop_02_weekly signature) */
+  .week-grid {
+    display: grid; grid-template-columns: repeat(7, 1fr); gap: 12px;
+    height: 166px; align-items: end; padding-top: 24px;
+  }
+  .wb {
+    display: flex; flex-direction: column; align-items: center; gap: 7px;
+    height: 100%; position: relative; cursor: pointer;
+  }
+  .wb-t {
+    width: 100%; flex: 1; border-radius: 12px; background: #F0F4FA;
+    display: flex; align-items: flex-end; overflow: hidden;
+    transition: transform .14s ease;
+  }
+  .wb:hover .wb-t { transform: translateY(-2px); }
+  .wb-f {
+    width: 100%; border-radius: 12px;
+    background: linear-gradient(180deg, #BFD5FA, #9BBBF5);
+    min-height: 4px; transition: height .58s var(--ease), background .25s ease;
+  }
+  .wb.selected .wb-f, .wb.today .wb-f {
+    background: linear-gradient(180deg, #70A9FF, #3A76E8);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.45);
+  }
+  .wb .tm { position: absolute; top: -18px; font-size: 10px; font-weight: 600; color: #8A95A8; white-space: nowrap; }
+  .wb.selected .tm, .wb.today .tm { color: var(--ink); }
+  .wb .dy { font-size: 11px; font-weight: 600; color: #6D778B; }
+  .wb.selected .dy, .wb.today .dy { color: var(--blue-fg); }
+
+  /* Overview Grids */
+  .ov-top { display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px; }
+  @media (max-width: 960px) { .ov-top { grid-template-columns: 1fr; } }
+
+  .snap-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  @media (max-width: 900px) { .snap-4 { grid-template-columns: repeat(2, 1fr); } }
+  .snap {
+    border-radius: 17px; background: #FFFFFF; padding: 14px 16px;
+    box-shadow: inset 0 0 0 1px rgba(232,237,246,0.92), 0 8px 18px -12px rgba(42,62,108,0.10);
+    transition: transform 0.2s var(--ease), box-shadow 0.2s var(--ease);
+  }
+  .snap:hover { transform: translateY(-2px); box-shadow: inset 0 0 0 1px rgba(210,222,244,0.95), 0 12px 24px -14px rgba(42,62,108,0.16); }
+  .snap .k { font-size: 10.5px; color: var(--muted); font-weight: 600; }
+  .snap .v {
+    font-size: 18px; font-weight: 700; letter-spacing: -0.025em;
+    margin-top: 6px; display: flex; align-items: center; gap: 8px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .snap .s { font-size: 10.5px; color: var(--muted-2); margin-top: 2px; }
+
+  .offline-bar {
+    margin-top: 14px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 11px 14px; border-radius: 14px;
+    background: rgba(255,255,255,0.88);
+    box-shadow: inset 0 0 0 1px rgba(226,233,246,0.86);
+  }
+
+  /* App Rows */
+  .app-list { display: flex; flex-direction: column; gap: 8px; }
+  .app-row {
+    display: grid; grid-template-columns: 38px 1.5fr 1fr 110px 84px;
+    align-items: center; gap: 12px;
+    padding: 10px 13px; border-radius: 14px; background: #F7F9FC;
+    cursor: pointer; transition: background .16s var(--ease), transform .18s var(--ease);
+  }
+  .app-row.compact { grid-template-columns: 34px 1fr auto; padding: 8px 10px; }
+  .app-row:hover { background: #EEF3FA; transform: translateX(2px); }
+  .app-row:active { transform: scale(0.99); }
+  .app-row:hover .app-ico img { transform: scale(1.06); }
+  .app-ico {
+    width: 38px; height: 38px; border-radius: 11px;
+    background: #FFFFFF;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 2px 6px rgba(20,30,55,0.06), 0 0 0 1px rgba(17,24,39,0.045);
+    overflow: hidden; flex-shrink: 0;
+  }
+  .app-row.compact .app-ico { width: 32px; height: 32px; border-radius: 9px; }
+  .app-ico img { width: 28px; height: 28px; object-fit: contain; transition: transform .2s var(--ease); }
+  .app-row.compact .app-ico img { width: 22px; height: 22px; }
+  .mono-fallback {
+    width: 100%; height: 100%;
+    display: flex; align-items: center; justify-content: center;
+    color: #FFFFFF; font-weight: 700; font-size: 13px;
+  }
+  .app-name { font-size: 13px; font-weight: 600; color: var(--ink); letter-spacing: -0.01em; }
+  .app-sub { font-size: 10.8px; color: var(--muted-2); margin-top: 2px; }
+  .app-mid { font-size: 11.5px; color: #5C677A; }
+  .share-track { height: 7px; border-radius: 7px; background: #E6ECF5; overflow: hidden; }
+  .share-fill { height: 100%; border-radius: 7px; background: linear-gradient(90deg, #6DA5FF, #3A76E8); transition: width 0.6s var(--ease); }
+  .share-fill.mint { background: linear-gradient(90deg, #74D8B6, #2FA581); }
+  .app-right { text-align: right; }
+  .app-right strong { font-size: 13px; color: var(--ink); }
+  .app-right div { font-size: 10px; color: var(--muted-2); margin-top: 2px; }
+  .empty {
+    padding: 24px; text-align: center; font-size: 12.5px; color: var(--muted-2);
+    background: #F7F9FC; border-radius: 14px;
+  }
+
+  /* Hourly chart */
+  .hour-bars {
+    display: grid; grid-template-columns: repeat(24, 1fr); gap: 4px;
+    height: 110px; align-items: end; padding-top: 6px;
+  }
+  .hbar { border-radius: 4px; background: #EAEFF8; min-height: 4px; transition: height 0.55s var(--ease), opacity 0.2s ease; }
+  .hbar.on:hover { opacity: 0.8; }
+  .hbar.on { background: linear-gradient(180deg, #74ADFF, #4482F5); }
+  .hour-axis { display: flex; justify-content: space-between; font-size: 10px; color: var(--muted-2); margin-top: 8px; }
+
+  /* Settings */
+  .set-list { display: flex; flex-direction: column; gap: 10px; }
+  .set-row {
+    display: flex; justify-content: space-between; align-items: center; gap: 16px;
+    padding: 14px 16px; border-radius: 15px; background: #F7F9FC;
+  }
+  .set-row .st { font-size: 13px; font-weight: 600; color: var(--ink); }
+  .set-row .sd { font-size: 11.2px; color: var(--muted-2); margin-top: 2px; }
+  .toggle {
+    width: 42px; height: 24px; border-radius: 14px;
+    background: #DCE2EE; border: none; position: relative; cursor: pointer;
+    transition: background .22s var(--snappy); flex-shrink: 0;
+  }
+  .toggle::after {
+    content: ''; position: absolute; top: 3px; left: 3px;
+    width: 18px; height: 18px; border-radius: 50%;
+    background: #FFFFFF; box-shadow: 0 1px 3px rgba(0,0,0,0.18);
+    transition: transform .28s var(--smooth);
+  }
+  .toggle.on { background: linear-gradient(180deg, #5B96FF, #3A76E8); }
+  .toggle.on::after { transform: translateX(18px); }
+  .num-input, .txt-input {
+    border: none; border-radius: 10px; background: #FFFFFF;
+    padding: 8px 11px; font-family: inherit; font-size: 12.5px; font-weight: 600;
+    color: var(--ink); outline: none;
+    box-shadow: 0 0 0 1px rgba(17,24,39,0.08);
+  }
+  .num-input { width: 78px; text-align: center; }
+  .txt-input { width: 320px; max-width: 100%; font-weight: 500; }
+
+  /* Modal for App Weekly Drill-Down */
+  .modal-bg {
+    position: fixed; inset: 0; z-index: 50;
+    background: rgba(15, 22, 36, 0.28);
+    backdrop-filter: blur(8px);
+    display: none; align-items: center; justify-content: center; padding: 20px;
+    animation: fadeUp 0.2s var(--ease);
+  }
+  .modal-bg.open { display: flex; }
+  .modal-bg.open .modal { animation: modalPop 0.32s var(--ease) both; }
+  .modal {
+    width: 100%; max-width: 620px;
+    border-radius: 24px; padding: 6px;
+    background: linear-gradient(180deg, #FFFFFF, #F1F3F8);
+    box-shadow: 0 32px 64px -20px rgba(17,24,39,0.28), 0 0 0 1px rgba(255,255,255,0.9);
+  }
+  .modal-in {
+    border-radius: 19px; background: #FFFFFF; padding: 20px 22px;
+    display: flex; flex-direction: column; gap: 16px;
+  }
+  .m-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .m-stat { background: #F6F8FC; border-radius: 13px; padding: 11px 12px; }
+  .m-stat .v { font-size: 18px; font-weight: 700; letter-spacing: -0.02em; }
+  .m-stat .k { font-size: 10.5px; color: var(--muted-2); margin-top: 2px; }
+</style>
+</head>
+<body>
+<div class="frame">
+  <div class="app-shell">
+    <div class="app-inner">
+
+      <!-- Sidebar -->
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="logo-tile">
+            <!-- Enlarged single-card Rest Lid brand mark -->
+            <svg width="28" height="28" viewBox="0 0 32 32" fill="none">
+              <g class="lid-arcs">
+                <path d="M5.5 13.5C7.6 18.2 10.8 18.2 12.9 13.5" stroke="#131722" stroke-width="2.9" stroke-linecap="round"/>
+                <path d="M19.1 13.5C21.2 18.2 24.4 18.2 26.5 13.5" stroke="#131722" stroke-width="2.9" stroke-linecap="round"/>
+              </g>
+              <rect x="11" y="21.5" width="10" height="3.2" rx="1.6" fill="#2A72E8"/>
+            </svg>
+          </div>
+          <div>
+            <div class="t">Look Away</div>
+            <div class="s">20-20-20 &amp; PC Time</div>
+          </div>
+        </div>
+
+        <nav class="nav">
+          <button class="nav-btn active" data-tab="overview">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/></svg>
+            Overview
+          </button>
+          <button class="nav-btn" data-tab="apps">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
+            Apps &amp; Usage
+          </button>
+          <button class="nav-btn" data-tab="weekly">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 19V9M10 19V5M16 19v-7M22 19v-4"/></svg>
+            Weekly Trends
+          </button>
+          <button class="nav-btn" data-tab="settings">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+            Settings
+          </button>
+        </nav>
+
+        <div class="side-timer">
+          <div class="k" id="sideRuleLabel">Next eye break</div>
+          <div class="side-ring-row">
+            <div class="ring-wrap" id="sideRingWrap">
+              <svg viewBox="0 0 44 44">
+                <circle cx="22" cy="22" r="18" fill="none" stroke="rgba(36,87,184,0.12)" stroke-width="4"/>
+                <circle class="ring-prog" id="sideRingProg" cx="22" cy="22" r="18" fill="none" stroke="#3A76E8" stroke-width="4" stroke-linecap="round" stroke-dasharray="113.1" stroke-dashoffset="0"/>
+              </svg>
+            </div>
+            <div>
+              <div class="v tabular" id="sideRuleTimer">20:00</div>
+              <div class="sub-t" id="sideRuleSub">20-20-20 cycle</div>
+            </div>
+          </div>
+          <div class="side-actions">
+            <button class="btn primary" id="breakNowBtn">Start break now →</button>
+            <div class="side-mini-row">
+              <button class="btn" id="snoozeBtn">Snooze 5m</button>
+              <button class="btn" id="pauseBtn">Pause</button>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Main -->
+      <main class="main">
+        <div class="topbar">
+          <div>
+            <h1 id="pageTitle">Overview</h1>
+            <div class="sub" id="pageSub">—</div>
+          </div>
+          <div class="top-controls">
+            <div class="date-nav">
+              <button class="d-btn" id="prevDay" title="Previous day">‹</button>
+              <input class="d-input" type="date" id="datePicker">
+              <button class="d-btn" id="nextDay" title="Next day">›</button>
+            </div>
+            <div class="chip mint" id="liveChip"><span class="dot"></span>Tracking live</div>
+          </div>
+        </div>
+
+        <!-- TAB 1: OVERVIEW -->
+        <section class="view active" id="tab-overview">
+          <div class="ov-top">
+            <div class="card mesh">
+              <div class="kicker" id="ovHeroKicker">Today's screen time</div>
+              <div class="big-val tabular" id="ovTotal">0<small>s</small></div>
+              <div style="font-size:12px;color:#6C7689;margin-top:6px;" id="ovSubtitle">Active focused usage only</div>
+              <div class="offline-bar">
+                <div>
+                  <div style="font-size:12.5px;font-weight:600;">Time offline</div>
+                  <div style="font-size:10.5px;color:#8E97A9;" id="offlineSub">Since first input today</div>
+                </div>
+                <div class="tabular" style="font-size:17px;font-weight:700;" id="offlineVal">—</div>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="sec-head">
+                <h2>Top apps</h2>
+                <span id="ovAppsCount">0 apps</span>
+              </div>
+              <div class="app-list" id="ovTopApps"></div>
+            </div>
+          </div>
+
+          <div class="snap-4">
+            <div class="snap"><div class="k">First mouse used</div><div class="v tabular" id="sFirstMouse">—</div><div class="s">Earliest input recorded</div></div>
+            <div class="snap"><div class="k">First app opened</div><div class="v" id="sFirstApp">—</div><div class="s" id="sFirstAppTime">Waiting for activity</div></div>
+            <div class="snap"><div class="k">Desktop opens</div><div class="v tabular" id="sOpens">0</div><div class="s">Launches &amp; wake sessions</div></div>
+            <div class="snap"><div class="k">Eye breaks done</div><div class="v tabular" id="sBreaks" style="color:#1E8A55;">0</div><div class="s" id="sBreaksSub">0 snoozed · 0 skipped</div></div>
+          </div>
+
+          <div class="card">
+            <div class="sec-head">
+              <h2>Today's activity</h2>
+              <span id="ovHourPeak">Hourly breakdown</span>
+            </div>
+            <div class="hour-bars" id="ovHourBars" style="height:96px;"></div>
+            <div class="hour-axis"><span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span><span>11 PM</span></div>
+          </div>
+
+          <div class="card" id="ovAudioCard" style="display:none;">
+            <div class="sec-head">
+              <h2>Background audio</h2>
+              <span id="ovAudioSub">Not counted toward screen time</span>
+            </div>
+            <div class="app-list" id="ovAudioList"></div>
+          </div>
+        </section>
+
+        <!-- TAB 2: APPS & USAGE -->
+        <section class="view" id="tab-apps">
+          <div class="card">
+            <div class="sec-head">
+              <h2>Screen time by app</h2>
+              <span>Click any app for weekly stats &amp; open counts</span>
+            </div>
+            <div class="app-list" id="appsFullList"></div>
+          </div>
+
+          <div class="card">
+            <div class="sec-head">
+              <h2>Background audio (Spotify, media players)</h2>
+              <span id="bgAudioTotalLbl">0s listening today</span>
+            </div>
+            <div class="app-list" id="bgAudioList"></div>
+          </div>
+        </section>
+
+        <!-- TAB 3: WEEKLY TRENDS -->
+        <section class="view" id="tab-weekly">
+          <div class="card mesh">
+            <div class="sec-head" style="margin-bottom:4px;">
+              <div>
+                <div class="kicker" id="weekKicker">TODAY</div>
+                <div class="big-val tabular" style="font-size:38px;" id="weekAvgBig">0<small>s</small></div>
+              </div>
+              <div style="text-align:right;font-size:12px;color:#6C7689;">
+                <div id="weekDeltaWrap" style="margin-bottom:6px;"></div>
+                <div id="weekTotalLine">Total: <strong>0s</strong></div>
+                <div id="weekBreaksLine">Eye breaks: <strong style="color:#1E8A55;">0</strong></div>
+              </div>
+            </div>
+            <div class="week-grid" id="weekBars"></div>
+          </div>
+
+          <div class="card">
+            <div class="sec-head">
+              <h2>Hourly timeline</h2>
+              <span id="hourPeakLbl">Peak: —</span>
+            </div>
+            <div class="hour-bars" id="hourBars"></div>
+            <div class="hour-axis"><span>12 AM</span><span>6 AM</span><span>12 PM</span><span>6 PM</span><span>11 PM</span></div>
+          </div>
+        </section>
+
+        <!-- TAB 4: SETTINGS -->
+        <section class="view" id="tab-settings">
+          <div class="card">
+            <div class="sec-head">
+              <h2>Behavior &amp; startup</h2>
+              <span>Stored locally in %APPDATA%\LookAway202020</span>
+            </div>
+            <div class="set-list">
+              <div class="set-row">
+                <div><div class="st">Soft end chime</div><div class="sd">Plays a gentle tone when the break finishes</div></div>
+                <button class="toggle" id="togSound"></button>
+              </div>
+              <div class="set-row">
+                <div><div class="st">Smart idle pause</div><div class="sd">Pauses screen time and break timer when AFK</div></div>
+                <button class="toggle" id="togIdle"></button>
+              </div>
+              <div class="set-row">
+                <div><div class="st">Start with Windows</div><div class="sd">Runs silently in background on boot</div></div>
+                <button class="toggle" id="togAuto"></button>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="sec-head">
+              <h2>Timer &amp; ignored launchers</h2>
+              <span id="saveMsg"></span>
+            </div>
+            <div class="set-list">
+              <div class="set-row">
+                <div><div class="st">Work interval (minutes)</div><div class="sd">Default 20 minutes for the 20-20-20 rule</div></div>
+                <input class="num-input" type="number" min="1" max="180" id="inpWorkMin">
+              </div>
+              <div class="set-row">
+                <div><div class="st">Break duration (seconds)</div><div class="sd">Default 20 seconds looking away</div></div>
+                <input class="num-input" type="number" min="5" max="300" id="inpRestSec">
+              </div>
+              <div class="set-row">
+                <div><div class="st">Idle threshold (minutes)</div><div class="sd">No mouse/keyboard input stops tracking</div></div>
+                <input class="num-input" type="number" min="1" max="30" id="inpIdleMin">
+              </div>
+              <div class="set-row">
+                <div><div class="st">Ignored background apps</div><div class="sd">Comma-separated names or exe stems excluded from screen time</div></div>
+                <input class="txt-input" type="text" id="inpIgnored" placeholder="flarial.launcher,lockapp">
+              </div>
+              <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+                <button class="btn" id="resetTimerBtn" style="padding:0 16px;">Reset timer</button>
+                <button class="btn primary" id="saveSettingsBtn" style="padding:0 18px;">Save settings</button>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+</div>
+
+<!-- Weekly App Detail Modal -->
+<div class="modal-bg" id="appModal">
+  <div class="modal">
+    <div class="modal-in">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div class="app-ico" id="mIcon"></div>
+          <div>
+            <div style="font-size:16px;font-weight:700;" id="mName">App</div>
+            <div style="font-size:11px;color:#8E97A9;" id="mSeen">Today: —</div>
+          </div>
+        </div>
+        <button class="btn" id="mClose" style="padding:0 14px;">Close</button>
+      </div>
+      <div class="m-stats">
+        <div class="m-stat"><div class="v tabular" id="mWeekTime">0s</div><div class="k">Screen time (7d)</div></div>
+        <div class="m-stat"><div class="v tabular" id="mWeekOpens">0</div><div class="k">Opens this week</div></div>
+        <div class="m-stat"><div class="v tabular" id="mAvgSess">0s</div><div class="k">Avg session</div></div>
+      </div>
+      <div class="m-stat" id="mAudioRow" style="display:none;background:#F1F8F5;">
+        <div class="v tabular" style="color:#1E8A55;" id="mAudioTime">0s</div>
+        <div class="k">Background audio listening (7d)</div>
+      </div>
+      <div>
+        <div style="font-size:12px;font-weight:600;color:#5C677A;margin-bottom:4px;">Daily breakdown (last 7 days)</div>
+        <div class="week-grid" id="mWeekBars" style="height:132px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+let selectedDate = '';
+let todayDate = '';
+let activeTab = 'overview';
+let settingsLoaded = false;
+
+const TAB_TITLES = {
+  overview: 'Overview',
+  apps: 'Apps & Usage',
+  weekly: 'Weekly Trends',
+  settings: 'Settings',
+};
+
+const PALETTE = [
+  'linear-gradient(145deg,#66B86C,#3C8743)',
+  'linear-gradient(145deg,#5AA5FF,#2665E0)',
+  'linear-gradient(145deg,#4BB7F5,#1E7BC4)',
+  'linear-gradient(145deg,#8EA4D8,#556CA8)',
+  'linear-gradient(145deg,#F2B86B,#D98C33)',
+  'linear-gradient(145deg,#6FD2B1,#2FA581)',
+];
+
+function colorFor(name) {
+  let h = 0;
+  for (let i = 0; i < (name || '').length; i++) h = (h * 31 + name.charCodeAt(i)) | 0;
+  return PALETTE[Math.abs(h) % PALETTE.length];
+}
+function escapeHtml(s) {
+  return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function fmtDur(sec) {
+  sec = Math.max(0, Math.floor(sec || 0));
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  if (h > 0) return `${h}h ${m}m`;
+  if (m > 0) return `${m}m`;
+  return `${s}s`;
+}
+function fmtDurBig(sec) {
+  sec = Math.max(0, Math.floor(sec || 0));
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
+  if (h > 0) return `${h}<small>h</small> ${m}<small>m</small>`;
+  if (m > 0) return `${m}<small>m</small> ${s}<small>s</small>`;
+  return `${s}<small>s</small>`;
+}
+function fmtClock(sec) {
+  sec = Math.max(0, Math.floor(sec || 0));
+  return `${String(Math.floor(sec / 60)).padStart(2,'0')}:${String(sec % 60).padStart(2,'0')}`;
+}
+function shortDay(iso) {
+  const [y,m,d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'short' });
+}
+function niceDate(iso) {
+  const [y,m,d] = iso.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' });
+}
+function shiftDate(iso, delta) {
+  const [y,m,d] = iso.split('-').map(Number);
+  const dt = new Date(y, m - 1, d + delta);
+  return `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`;
+}
+function iconHtml(name, exePath) {
+  const letter = escapeHtml((name || '?')[0].toUpperCase());
+  const bg = colorFor(name);
+  if (!exePath) {
+    return `<div class="mono-fallback" style="background:${bg}">${letter}</div>`;
+  }
+  return `<img src="/api/icon?path=${encodeURIComponent(exePath)}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'mono-fallback',style:'background:${bg}',textContent:'${letter}'}))">`;
+}
+
+document.querySelectorAll('.nav-btn').forEach(btn => {
+  btn.onclick = () => {
+    activeTab = btn.dataset.tab;
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b === btn));
+    document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === `tab-${activeTab}`));
+    $('pageTitle').textContent = TAB_TITLES[activeTab];
+  };
+});
+
+async function postAction(payload) {
+  try {
+    await fetch('/api/action', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    refresh();
+  } catch (e) {}
+}
+
+async function openAppModal(name) {
+  try {
+    const res = await fetch(`/api/app?name=${encodeURIComponent(name)}`);
+    const d = await res.json();
+    $('mName').textContent = d.name || name;
+    $('mIcon').innerHTML = iconHtml(d.name || name, d.exe_path);
+    $('mSeen').textContent = d.first_seen_today
+      ? `Today: ${d.first_seen_today} – ${d.last_seen_today} · ${d.total_breaks} eye break${d.total_breaks===1?'':'s'}`
+      : `Last 7 days · ${d.total_breaks} eye break${d.total_breaks===1?'':'s'}`;
+    $('mWeekTime').textContent = fmtDur(d.total_seconds);
+    $('mWeekOpens').textContent = d.total_opens || 0;
+    $('mAvgSess').textContent = fmtDur(d.avg_session_seconds);
+    if (d.total_bg_audio_seconds > 0) {
+      $('mAudioRow').style.display = 'block';
+      $('mAudioTime').textContent = fmtDur(d.total_bg_audio_seconds);
+    } else {
+      $('mAudioRow').style.display = 'none';
+    }
+    const maxS = Math.max(60, ...d.days.map(x => x.seconds));
+    $('mWeekBars').innerHTML = d.days.map(x => {
+      const pct = x.seconds > 0 ? Math.max(8, Math.round((x.seconds / maxS) * 100)) : 4;
+      const cls = `wb ${x.date === todayDate ? 'today' : ''}`;
+      return `<div class="${cls}" title="${niceDate(x.date)}: ${fmtDur(x.seconds)} (${x.opens} opens)">
+        <span class="tm tabular">${x.seconds > 0 ? fmtDur(x.seconds) : ''}</span>
+        <div class="wb-t"><div class="wb-f" style="height:${pct}%"></div></div>
+        <span class="dy">${x.date === todayDate ? 'Today' : shortDay(x.date)}</span>
+      </div>`;
+    }).join('');
+    $('appModal').classList.add('open');
+  } catch (e) {}
+}
+$('mClose').onclick = () => $('appModal').classList.remove('open');
+$('appModal').onclick = e => { if (e.target === $('appModal')) $('appModal').classList.remove('open'); };
+
+async function refresh() {
+  try {
+    const st = await (await fetch('/api/status')).json();
+    todayDate = st.today;
+    if (!selectedDate) {
+      selectedDate = todayDate;
+      $('datePicker').value = selectedDate;
+    }
+    $('datePicker').max = todayDate;
+    $('nextDay').disabled = selectedDate >= todayDate;
+    $('pageSub').textContent = niceDate(selectedDate);
+
+    // Live timer sidebar + circular SVG progress ring
+    const totalCycleSec = st.mode === 'resting' ? Math.max(1, st.config.rest_seconds) : Math.max(1, st.config.work_minutes * 60);
+    const circ = 113.1;
+    let ringFrac = 0;
+    if (st.mode === 'waiting') {
+      ringFrac = 0.72;
+      $('sideRuleSub').textContent = 'Click top-left card';
+      $('sideRingProg').setAttribute('stroke', '#1E8A55');
+      $('sideRingWrap').classList.add('spinning');
+    } else if (st.mode === 'resting') {
+      ringFrac = 1 - (st.timer_seconds_left / totalCycleSec);
+      $('sideRuleSub').textContent = 'Keep eyes away';
+      $('sideRingProg').setAttribute('stroke', '#3A76E8');
+      $('sideRingWrap').classList.remove('spinning');
+    } else {
+      ringFrac = 1 - (st.timer_seconds_left / totalCycleSec);
+      $('sideRuleSub').textContent = `${st.config.work_minutes}m / ${st.config.rest_seconds}s cycle`;
+      $('sideRingProg').setAttribute('stroke', st.paused || st.idle ? '#D99B2B' : '#3A76E8');
+      $('sideRingWrap').classList.remove('spinning');
+    }
+    $('sideRingProg').style.strokeDashoffset = String(Math.max(0, Math.min(circ, circ * (1 - Math.max(0.05, ringFrac)))));
+
+    $('sideRuleTimer').textContent = st.mode === 'waiting' ? `00:${String(st.config.rest_seconds).padStart(2,'0')}` : fmtClock(st.timer_seconds_left);
+    $('pauseBtn').textContent = st.paused ? 'Resume' : 'Pause';
+    if (st.paused) {
+      $('sideRuleLabel').textContent = 'Timer paused';
+      $('liveChip').className = 'chip amber';
+      $('liveChip').innerHTML = '<span class="dot"></span>Paused';
+    } else if (st.mode === 'waiting') {
+      $('sideRuleLabel').textContent = 'Break due';
+      $('liveChip').className = 'chip mint';
+      $('liveChip').innerHTML = '<span class="dot"></span>Click top-left card';
+    } else if (st.mode === 'resting') {
+      $('sideRuleLabel').textContent = 'Resting eyes';
+      $('liveChip').className = 'chip blue';
+      $('liveChip').innerHTML = '<span class="dot"></span>Resting';
+    } else if (st.idle) {
+      $('sideRuleLabel').textContent = 'Paused (AFK)';
+      $('liveChip').className = 'chip amber';
+      $('liveChip').innerHTML = '<span class="dot"></span>Idle';
+    } else {
+      $('sideRuleLabel').textContent = 'Next eye break';
+      $('liveChip').className = 'chip mint';
+      $('liveChip').innerHTML = '<span class="dot"></span>Tracking live';
+    }
+
+    // Settings toggles
+    $('togSound').classList.toggle('on', !!st.config.sound_enabled);
+    $('togIdle').classList.toggle('on', !!st.config.idle_pause);
+    $('togAuto').classList.toggle('on', !!st.config.auto_start);
+    if (!settingsLoaded) {
+      settingsLoaded = true;
+      $('inpWorkMin').value = st.config.work_minutes;
+      $('inpRestSec').value = st.config.rest_seconds;
+      $('inpIdleMin').value = st.config.idle_minutes;
+      $('inpIgnored').value = st.config.ignored_apps;
+    }
+
+    // Day data
+    const day = await (await fetch(`/api/day?date=${encodeURIComponent(selectedDate)}`)).json();
+    const isToday = selectedDate === todayDate;
+
+    $('ovHeroKicker').textContent = isToday ? "Today's screen time" : `Screen time · ${selectedDate}`;
+    $('ovTotal').innerHTML = fmtDurBig(day.total_seconds);
+    $('ovSubtitle').textContent = isToday
+      ? 'Counts only focused window while active'
+      : 'Archived day log';
+
+    // Real Time Offline calculation from first_mouse_minute
+    if (isToday && day.first_mouse_minute != null) {
+      const now = new Date();
+      const nowMin = now.getHours() * 60 + now.getMinutes();
+      const elapsedSec = Math.max(day.total_seconds, (nowMin - day.first_mouse_minute) * 60);
+      const offlineSec = Math.max(0, elapsedSec - day.total_seconds);
+      $('offlineVal').textContent = fmtDur(offlineSec);
+      $('offlineSub').textContent = `Away time since ${day.first_mouse_time || 'first input'}`;
+    } else {
+      $('offlineVal').textContent = '—';
+      $('offlineSub').textContent = isToday ? 'Starts after first mouse input' : 'Only tracked for live day';
+    }
+
+    $('sFirstMouse').textContent = day.first_mouse_time || '—';
+    $('sOpens').textContent = day.desktop_opens || 0;
+    $('sBreaks').textContent = day.breaks_completed || 0;
+    $('sBreaksSub').textContent = `${day.breaks_snoozed || 0} snoozed · ${day.breaks_skipped || 0} skipped`;
+
+    if (day.first_app_name) {
+      $('sFirstApp').innerHTML = `<span class="app-ico" style="width:22px;height:22px;border-radius:6px;">${iconHtml(day.first_app_name, day.first_app_exe)}</span><span>${escapeHtml(day.first_app_name)}</span>`;
+      $('sFirstAppTime').textContent = `Opened at ${day.first_app_time || '—'}`;
+    } else {
+      $('sFirstApp').textContent = '—';
+      $('sFirstAppTime').textContent = 'Waiting for activity';
+    }
+
+    const allApps = Object.values(day.apps || {});
+    const screenApps = allApps.filter(a => a.seconds > 0).sort((a, b) => b.seconds - a.seconds);
+    const audioApps = allApps.filter(a => (a.bg_audio_seconds || 0) > 0).sort((a, b) => b.bg_audio_seconds - a.bg_audio_seconds);
+    const totalSec = Math.max(1, day.total_seconds || screenApps.reduce((s, a) => s + a.seconds, 0));
+
+    $('ovAppsCount').textContent = `${screenApps.length} ${screenApps.length === 1 ? 'app' : 'apps'}`;
+
+    // Overview Top 4
+    if (!screenApps.length) {
+      $('ovTopApps').innerHTML = `<div class="empty">No focused app activity recorded yet for this date.</div>`;
+    } else {
+      $('ovTopApps').innerHTML = screenApps.slice(0, 4).map(a => `
+        <div class="app-row compact" onclick="openAppModal('${escapeHtml(a.name).replace(/'/g,"\\'")}')">
+          <div class="app-ico">${iconHtml(a.name, a.exe_path)}</div>
+          <div><div class="app-name">${escapeHtml(a.name)}</div><div class="app-sub">${a.opens} ${a.opens===1?'open':'opens'} · ${escapeHtml(a.first_seen)}</div></div>
+          <div class="tabular" style="font-size:12.5px;font-weight:700;">${fmtDur(a.seconds)}</div>
+        </div>`).join('');
+    }
+
+    // Apps & Usage Full List
+    if (!screenApps.length) {
+      $('appsFullList').innerHTML = `<div class="empty">No screen time recorded for this date yet.</div>`;
+    } else {
+      $('appsFullList').innerHTML = screenApps.map(a => {
+        const pct = Math.min(100, Math.round((a.seconds / totalSec) * 100));
+        return `<div class="app-row" onclick="openAppModal('${escapeHtml(a.name).replace(/'/g,"\\'")}')">
+          <div class="app-ico">${iconHtml(a.name, a.exe_path)}</div>
+          <div><div class="app-name">${escapeHtml(a.name)}</div><div class="app-sub">${escapeHtml(a.first_seen)} – ${escapeHtml(a.last_seen)}</div></div>
+          <div class="app-mid tabular"><strong>${a.opens}</strong> ${a.opens===1?'open':'opens'} · ${a.breaks || 0} break${a.breaks===1?'':'s'}</div>
+          <div class="share-track"><div class="share-fill" style="width:${Math.max(2, pct)}%"></div></div>
+          <div class="app-right tabular"><strong>${fmtDur(a.seconds)}</strong><div>${pct}%</div></div>
+        </div>`;
+      }).join('');
+    }
+
+    // Background Audio sections (Overview + Apps tab)
+    const audioTot = day.total_bg_audio_seconds || 0;
+    $('bgAudioTotalLbl').textContent = `${fmtDur(audioTot)} listening`;
+    const audioHtml = audioApps.length
+      ? audioApps.map(a => {
+          const isNow = isToday && (st.playing_bg_now || []).includes(a.name);
+          const pct = audioTot > 0 ? Math.min(100, Math.round((a.bg_audio_seconds / audioTot) * 100)) : 0;
+          return `<div class="app-row" onclick="openAppModal('${escapeHtml(a.name).replace(/'/g,"\\'")}')">
+            <div class="app-ico">${iconHtml(a.name, a.exe_path)}</div>
+            <div><div class="app-name">${escapeHtml(a.name)} ${isNow ? '<span class="chip mint" style="padding:2px 7px;font-size:9.5px;margin-left:4px;">Playing</span>' : ''}</div><div class="app-sub">Background audio · separate from screen time</div></div>
+            <div class="app-mid tabular"><strong>${fmtDur(a.seconds)}</strong> on screen</div>
+            <div class="share-track"><div class="share-fill mint" style="width:${Math.max(4, pct)}%"></div></div>
+            <div class="app-right tabular"><strong>${fmtDur(a.bg_audio_seconds)}</strong><div>audio</div></div>
+          </div>`;
+        }).join('')
+      : `<div class="empty">No background audio detected on this date.</div>`;
+    $('bgAudioList').innerHTML = audioHtml;
+    if (audioApps.length) {
+      $('ovAudioCard').style.display = 'block';
+      $('ovAudioList').innerHTML = audioHtml;
+    } else {
+      $('ovAudioCard').style.display = 'none';
+    }
+
+    // Weekly Trends (smart adaptive label for Day 1, Days 2–6, and Day 7+!)
+    const week = await (await fetch('/api/week')).json();
+    const activeDays = week.days.filter(d => d.total_seconds > 0).length;
+    const weekSum = week.days.reduce((s, d) => s + d.total_seconds, 0);
+    const avg = activeDays > 0 ? Math.round(weekSum / activeDays) : 0;
+
+    if (activeDays <= 1) {
+      $('weekKicker').textContent = 'TODAY';
+      $('weekTotalLine').innerHTML = `Day 1 of tracking · full 7-day average unlocks in <strong>${Math.max(1, 7 - activeDays)} days</strong>`;
+    } else if (activeDays < 7) {
+      $('weekKicker').textContent = `${activeDays}-DAY AVERAGE`;
+      $('weekTotalLine').innerHTML = `Total (${activeDays} tracked days): <strong>${fmtDur(weekSum)}</strong>`;
+    } else {
+      $('weekKicker').textContent = '7-DAY AVERAGE';
+      $('weekTotalLine').innerHTML = `Total this week: <strong>${fmtDur(weekSum)}</strong>`;
+    }
+    $('weekAvgBig').innerHTML = fmtDurBig(avg);
+    $('weekBreaksLine').innerHTML = `Eye breaks completed: <strong style="color:#1E8A55;">${week.total_breaks || 0}</strong>`;
+
+    if (week.prev_week_total_seconds > 0 && activeDays >= 7) {
+      const diffPct = Math.round(((weekSum - week.prev_week_total_seconds) / week.prev_week_total_seconds) * 100);
+      const cls = diffPct <= 0 ? 'chip mint' : 'chip amber';
+      const arrow = diffPct <= 0 ? '↓' : '↑';
+      $('weekDeltaWrap').innerHTML = `<span class="${cls}">${arrow} ${Math.abs(diffPct)}% vs last week</span>`;
+    } else {
+      $('weekDeltaWrap').innerHTML = '';
+    }
+
+    const wMax = Math.max(60, ...week.days.map(d => d.total_seconds));
+    $('weekBars').innerHTML = week.days.map(d => {
+      const pct = d.total_seconds > 0 ? Math.max(8, Math.round((d.total_seconds / wMax) * 100)) : 4;
+      const cls = `wb ${d.date === selectedDate ? 'selected' : ''} ${d.date === todayDate ? 'today' : ''}`;
+      return `<div class="${cls}" onclick="pickDate('${d.date}')" title="${niceDate(d.date)}: ${fmtDur(d.total_seconds)}">
+        <span class="tm tabular">${d.total_seconds > 0 ? fmtDur(d.total_seconds) : ''}</span>
+        <div class="wb-t"><div class="wb-f" style="height:${pct}%"></div></div>
+        <span class="dy">${d.date === todayDate ? 'Today' : shortDay(d.date)}</span>
+      </div>`;
+    }).join('');
+
+    // Hourly bars (both Overview & Weekly Trends)
+    const hrs = day.hourly_seconds || new Array(24).fill(0);
+    const maxH = Math.max(60, ...hrs);
+    let peakHr = -1, peakVal = 0;
+    hrs.forEach((v, i) => { if (v > peakVal) { peakVal = v; peakHr = i; } });
+    const peakText = peakVal > 0 ? `Peak: ${formatHour(peakHr)} (${fmtDur(peakVal)})` : 'Peak: —';
+    const barsHtml = hrs.map((v, i) => {
+      const pct = Math.max(4, Math.round((v / maxH) * 100));
+      return `<div class="hbar ${v > 0 ? 'on' : ''}" style="height:${v > 0 ? pct : 4}%" title="${formatHour(i)}: ${fmtDur(v)}"></div>`;
+    }).join('');
+    $('hourPeakLbl').textContent = peakText;
+    $('hourBars').innerHTML = barsHtml;
+    $('ovHourPeak').textContent = peakText;
+    $('ovHourBars').innerHTML = barsHtml;
+
+  } catch (e) {}
+}
+
+function formatHour(h) {
+  const suf = h >= 12 ? 'PM' : 'AM';
+  return `${h % 12 === 0 ? 12 : h % 12} ${suf}`;
+}
+function pickDate(d) {
+  selectedDate = d;
+  $('datePicker').value = d;
+  refresh();
+}
+
+$('prevDay').onclick = () => pickDate(shiftDate(selectedDate, -1));
+$('nextDay').onclick = () => { if (selectedDate < todayDate) pickDate(shiftDate(selectedDate, 1)); };
+$('datePicker').onchange = e => { if (e.target.value) pickDate(e.target.value); };
+
+$('breakNowBtn').onclick = () => postAction({ action: 'trigger_break' });
+$('snoozeBtn').onclick = () => postAction({ action: 'snooze' });
+$('pauseBtn').onclick = () => postAction({ action: 'toggle_pause' });
+$('resetTimerBtn').onclick = () => postAction({ action: 'reset_timer' });
+
+$('togSound').onclick = () => postAction({ action: 'toggle_sound' });
+$('togIdle').onclick = () => postAction({ action: 'toggle_idle' });
+$('togAuto').onclick = () => postAction({ action: 'toggle_autostart' });
+
+$('saveSettingsBtn').onclick = async () => {
+  const work_minutes = Math.max(1, Math.min(180, parseInt($('inpWorkMin').value, 10) || 20));
+  const rest_seconds = Math.max(5, Math.min(300, parseInt($('inpRestSec').value, 10) || 20));
+  const idle_minutes = Math.max(1, Math.min(30, parseInt($('inpIdleMin').value, 10) || 2));
+  const ignored_apps = $('inpIgnored').value.trim();
+  await postAction({ action: 'update_settings', work_minutes, rest_seconds, idle_minutes, ignored_apps });
+  $('saveMsg').textContent = 'Saved ✓';
+  setTimeout(() => { $('saveMsg').textContent = ''; }, 2200);
+};
+
+refresh();
+setInterval(refresh, 1000);
+</script>
+</body>
+</html>
