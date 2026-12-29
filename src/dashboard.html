@@ -430,7 +430,7 @@
     overflow: hidden; flex-shrink: 0;
   }
   .app-row.compact .app-ico { width: 32px; height: 32px; border-radius: 9px; }
-  .app-ico img { width: 28px; height: 28px; object-fit: contain; transition: transform .2s var(--ease); }
+  .app-ico img { width: 28px; height: 28px; object-fit: contain; border-radius: 7px; flex-shrink: 0; transition: transform .2s var(--ease); }
   .app-row.compact .app-ico img { width: 22px; height: 22px; }
   .mono-fallback {
     width: 100%; height: 100%;
@@ -887,7 +887,7 @@ function iconHtml(name, exePath) {
   if (!exePath) {
     return `<div class="mono-fallback" style="background:${bg}">${letter}</div>`;
   }
-  return `<img src="/api/icon?path=${encodeURIComponent(exePath)}" alt="" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'mono-fallback',style:'background:${bg}',textContent:'${letter}'}))">`;
+  return `<img src="/api/icon?path=${encodeURIComponent(exePath)}&v=2" alt="" onerror="this.replaceWith(Object.assign(document.createElement('div'),{className:'mono-fallback',style:'background:${bg}',textContent:'${letter}'}))">`;
 }
 
 document.querySelectorAll('.nav-btn').forEach(btn => {

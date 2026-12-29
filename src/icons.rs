@@ -169,13 +169,52 @@ unsafe fn hicon_to_png(hicon: HICON) -> Option<Vec<u8>> {
             }
 
             if nonzero_rgb {
+                // Trim transparent padding (fixes small icons Windows places in top-left of 256x256 SHIL_JUMBO).
+                let (mut min_x, mut min_y) = (w, h);
+                let (mut max_x, mut max_y) = (0u32, 0u32);
+                for y in 0..h {
+                    for x in 0..w {
+                        let idx = ((y * w + x) * 4) as usize;
+                        if rgba[idx + 3] > 12 {
+                            if x < min_x { min_x = x; }
+                            if y < min_y { min_y = y; }
+                            if x > max_x { max_x = x; }
+                            if y > max_y { max_y = y; }
+                        }
+                    }
+                }
+
+                let (final_w, final_h, final_rgba) = if min_x <= max_x && min_y <= max_y {
+                    let bw = max_x - min_x + 1;
+                    let bh = max_y - min_y + 1;
+                    // Only re-center/crop if there's meaningful empty margin (>25% smaller than canvas).
+                    if bw < w * 3 / 4 || bh < h * 3 / 4 {
+                        let side = bw.max(bh);
+                        let mut sq = vec![0u8; (side * side * 4) as usize];
+                        let off_x = (side - bw) / 2;
+                        let off_y = (side - bh) / 2;
+                        for y in 0..bh {
+                            for x in 0..bw {
+                                let src_i = (((min_y + y) * w + (min_x + x)) * 4) as usize;
+                                let dst_i = (((off_y + y) * side + (off_x + x)) * 4) as usize;
+                                sq[dst_i..dst_i + 4].copy_from_slice(&rgba[src_i..src_i + 4]);
+                            }
+                        }
+                        (side, side, sq)
+                    } else {
+                        (w, h, rgba)
+                    }
+                } else {
+                    (w, h, rgba)
+                };
+
                 let mut out = Cursor::new(Vec::new());
                 {
-                    let mut encoder = png::Encoder::new(&mut out, w, h);
+                    let mut encoder = png::Encoder::new(&mut out, final_w, final_h);
                     encoder.set_color(png::ColorType::Rgba);
                     encoder.set_depth(png::BitDepth::Eight);
                     if let Ok(mut writer) = encoder.write_header() {
-                        let _ = writer.write_image_data(&rgba);
+                        let _ = writer.write_image_data(&final_rgba);
                     }
                 }
                 let bytes = out.into_inner();
